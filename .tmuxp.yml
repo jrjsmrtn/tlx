@@ -10,23 +10,18 @@ windows:
 
   - window_name: code
     layout: even-horizontal
+    options:
+      automatic-rename: false
+    panes:
+      - jam code .
+
+  - window_name: chat
+    layout: main-horizontal
     focus: true
     options:
       automatic-rename: false
+      main-pane-height: "66%"
     panes:
-      - $EDITOR .
+      - jam chat
+      - blank
 
-  - window_name: chat
-    layout: main-vertical
-    options:
-      automatic-rename: false
-    panes:
-      - vibe --chat
-
-  - window_name: commit
-    layout: main-vertical
-    options:
-      automatic-rename: false
-    panes:
-      - >
-        [ -d .git ] && [ -n "$(command -v lazygit)" ] && lazygit || git status
