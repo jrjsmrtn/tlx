@@ -7,6 +7,48 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.3] - 2026-07-25
+
+Patch release. Adds scalar constant binding, without which no spec that compares against or does arithmetic on a `constant` could be model-checked at all.
+
+### Added (Sprint 70 — scalar constants)
+
+- `constant :name, value` binds a constant to a scalar, emitted as `CONSTANT quorum = 2`. A constant with no value keeps its previous meaning — a TLA+ model value (`CONSTANT n = n`), correct for uninterpreted identifiers such as node names, but neither orderable nor addable by TLC. Any spec doing `x < max` or `approvals + 1 >= quorum` therefore failed with `The second argument of < should be an integer, but instead it is: max`, and no combination of existing options could express the binding: `--model-values 'max=3'` emits the _set_ `{3}`, not the scalar `3`.
+- `mix tlx.check --constant 'name=value'` (alias `-c`, repeatable) overrides the declared value, so a spec can be re-checked at a different bound without editing it. Integers and `true`/`false` are cast; anything else is passed through as a bare TLA+ identifier.
+- `TLX.Emitter.Config.emit/2` accepts `:constant_values`. Precedence is `:model_values` (set) → `:constant_values` (scalar) → entity value → model value.
+
+### Fixed (Sprint 70)
+
+- `mix tlx.check` read repeatable `:keep` switches with `opts[:key]`, which returns only the _first_ occurrence and as a bare string rather than a list. Both value parsers pattern-match on a list, so a single `--model-values` raised `FunctionClauseError` — the option had never worked. Now uses `Keyword.get_values/2`.
+
+## [0.5.2] - 2026-07-25
+
+Patch release. Fixes a multi-key EXCEPT emission bug on imported ASTs, clears all dependency advisories, and restores the `compile` pre-push gate under Elixir 1.20.
+
+### Fixed (Sprint 69 — green pre-push gates)
+
+- `TLX.Emitter.Format.format_ast/2` emitted multi-key EXCEPT incorrectly for imported ASTs. The DSL-form clause `{:except_many, f, pairs}` matches any 3-tuple, so it shadowed the guarded `{:except_many, meta, [f, pairs]}` clause below it and received `[f, pairs]` as its pair list. `TLX.Importer.ExprParser` produces exactly that shape, so a round-tripped `[f EXCEPT ![k1] = v1, ![k2] = v2]` never reached the correct branch. Guarded form now comes first, matching `TLX.Simulator` and the convention used by the neighbouring `implies`/`equiv` clauses.
+- Removed clauses that Elixir 1.20's type inference proves unreachable: `is_boolean/1` cases shadowed by an earlier `is_atom/1` clause in `TLX.Transformers.TypeOK`, `TLX.Extractor.GenServer` and `TLX.Extractor.LiveView` (booleans are atoms), and the unused `parse_model_values/1` nil clause. Behaviour is unchanged.
+- `TLX.Extractor.AshStateMachine.get_deprecated_states/1` now calls `state_machine_deprecated_states!/1`, the accessor ash_state_machine's own transformers use. The DSL option defaults to `[]`, so this returns the same value as the previous `{:ok, _}`-with-fallback `case` without the unreachable clause.
+- `mix compile --warnings-as-errors` passes again, restoring the `compile` pre-push gate.
+
+### Changed (Sprint 69 — dependency security)
+
+- Updated dev/test dependencies to clear all `mix deps.audit` advisories: `ash` 3.24.3 → 3.30.1, which lifted `ecto` to 3.14.1 and in turn allowed `decimal` 2.3.0 → 3.1.1 (GHSA-rhv4-8758-jx7v, unbounded exponent DoS — unreachable at 2.x because `ecto ~> 3.13` pinned `decimal ~> 2.0`). `mint` 1.7.1 → 1.9.3 clears GHSA-g586-ccqf-7x4r (high) and three further advisories. `spark` moved 2.6.1 → 2.7.2 as a result; it is TLX's only runtime dependency alongside `nimble_parsec`, and the full suite passes against it.
+
+## [0.5.1] - 2026-07-25
+
+Patch release. Refinement checking did not work through `mix tlx.check` — a headline v0.4 feature that no caller could reach from the Mix task.
+
+### Fixed (Sprint 68 — refinement checking through `mix tlx.check`)
+
+- `mix tlx.check` now emits the abstract modules a spec refines, so TLC can resolve the `INSTANCE` references the emitter generates. Previously only the target spec's `.tla` was written, and every spec declaring `refines` failed with `Cannot find source file for module <Abstract>` before checking anything — surfacing as an unexplained `TLC: FAILED (:unknown)`. Refinement checking did not work through the Mix task at all. Resolution is transitive (an abstract spec that itself refines another pulls that module in too) and cycle-safe. Two refinement targets whose final module segments collide now raise, rather than overwriting each other's file and silently checking against the wrong abstract spec.
+- `TLC: FAILED (:unknown)` now prints TLC's raw output. `:unknown` means TLC exited non-zero without emitting a violation code TLX recognises — nearly always a parse or semantic error, where TLC's own message is the only actionable detail. It was previously discarded.
+
+### Added (Sprint 68)
+
+- `mix tlx.check --no-deadlock` exposes the `:deadlock` option `TLX.TLC.check/3` already accepted. Specs that intentionally reach an absorbing state (`:committed`, `:failed`, `:done`) previously reported a deadlock violation with no way to suppress it.
+
 ## [0.5.0] - 2026-04-18
 
 Minor release per the ADR-0002 CHANGELOG-oracle rule. Closes the round-trip track (sprints 54–59) that ADR-0013 scoped, plus seven follow-up sprints polishing the surface.
