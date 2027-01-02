@@ -72,7 +72,7 @@ defmodule TLX.Importer.UntrustedInputTest do
 
   # Only these calls may appear outside `e(...)`. What is inside is quoted.
   @dsl ~w(import defspec variable constant action await next invariant property
-          process set always eventually leads_to do e)a
+          process set branch guard always eventually leads_to do e)a
 
   defp assert_inert(source) do
     ast = Code.string_to_quoted!(source)
@@ -120,6 +120,22 @@ defmodule TLX.Importer.UntrustedInputTest do
         # It is reported, rather than dropped in silence.
         if attack == "System.halt(1)", do: assert(source =~ ~r/# .* not imported: .*System\.halt/)
       end
+    end
+  end
+
+  test "PlusCal: crafted branches stay inert" do
+    for attack <- @attacks do
+      text =
+        pluscal("x = 0", "1", "x = 1")
+        |> String.replace(
+          "x := 1;",
+          "either { await #{attack}; x := #{attack}; }\n or { x := 2; }"
+        )
+
+      assert text =~ "either"
+      source = import_with(PlusCalParser, text)
+      assert source =~ "branch"
+      assert_inert(source)
     end
   end
 
