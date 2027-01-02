@@ -2,7 +2,7 @@
 
 **Completed**: 2027-01-02
 **Phase**: Tooling
-**Released in**: not yet released
+**Released in**: v0.5.7
 
 ## What landed
 

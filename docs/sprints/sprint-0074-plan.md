@@ -1,8 +1,8 @@
 # Sprint 74 — Credo Check Recommending `atoms`
 
-**Target Version**: v0.5.7
+**Target Version**: v0.5.7 (released 2027-01-02)
 **Phase**: Tooling
-**Status**: Implemented
+**Status**: Complete
 
 ## Goal
 
@@ -68,7 +68,7 @@ users' `.credo.exs` files after it.
 - [x] The check works in a separate project that has not been compiled
 - [x] TLX compiles without warnings about Credo when Credo is absent
 - [x] The TLA+ emitted for the examples is unchanged
-- [ ] All pre-push gates and CI pass (pending the push)
+- [x] All pre-push gates and CI pass
 
 ## Risks
 

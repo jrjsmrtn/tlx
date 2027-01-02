@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.7] - 2027-01-02
+
+Adds an opt-in Credo check that recommends the `atoms` declaration. Nothing changes for projects that do not enable it.
+
 ### Added (Sprint 74 — Credo check)
 
 - `TLX.Credo.Check.ExplicitAtoms`, an opt-in Credo check that reports specs using atoms without an `atoms` list. Credo is an optional dependency. See the how-to guide "Require Explicit Atoms with Credo".
