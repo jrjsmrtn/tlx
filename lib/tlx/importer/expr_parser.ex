@@ -11,7 +11,7 @@ defmodule TLX.Importer.ExprParser do
 
   Currently parsed (sprints 54–55):
 
-    * Integer and boolean literals, identifiers, parenthesization
+    * Integer, boolean and string literals, identifiers, parenthesization
     * Arithmetic: `+`, `-`, `*` (binary)
     * Comparison: `=`, `#`, `/=`, `<`, `<=`, `>`, `>=`, `\\in`, `\\subseteq`
     * Logical: `/\\`, `\\/`, `~`
@@ -73,6 +73,20 @@ defmodule TLX.Importer.ExprParser do
   integer_lit =
     ascii_string([?0..?9], min: 1)
     |> map({String, :to_integer, []})
+
+  string_lit =
+    ignore(string("\""))
+    |> repeat(
+      choice([
+        string("\\\"") |> replace("\""),
+        string("\\\\") |> replace("\\"),
+        string("\\n") |> replace("\n"),
+        string("\\t") |> replace("\t"),
+        utf8_string([{:not, ?"}, {:not, ?\\}, {:not, ?\n}], min: 1)
+      ])
+    )
+    |> ignore(string("\""))
+    |> reduce({Enum, :join, [""]})
 
   ident_cont = [?a..?z, ?A..?Z, ?0..?9, ?_]
 
@@ -412,6 +426,7 @@ defmodule TLX.Importer.ExprParser do
       parsec(:quantifier_expr),
       boolean_lit,
       integer_lit,
+      string_lit,
       parsec(:builtin_call),
       parsec(:paren_expr),
       parsec(:curly_expr),

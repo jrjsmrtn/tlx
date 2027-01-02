@@ -530,28 +530,34 @@ defmodule TLX.Importer.Codegen do
   end
 
   defp emit_action(%{name: name} = action, indent) do
-    guard = Map.get(action, :guard)
-    guard_ast = Map.get(action, :guard_ast)
-    transitions = Map.get(action, :transitions, [])
+    inner = indent <> "  "
 
-    parts = ["#{indent}action :#{name!(name)} do"]
+    lines =
+      ["#{indent}action :#{name!(name)} do"] ++
+        emit_guard("await", action, inner) ++
+        Enum.map(Map.get(action, :transitions, []), &emit_transition(&1, indent)) ++
+        Enum.map(Map.get(action, :branches, []), &emit_branch(&1, inner)) ++
+        ["#{indent}end"]
 
-    parts =
-      cond do
-        guard_ast ->
-          parts ++ ["#{indent}  await e(#{Macro.to_string(guard_ast)})"]
-
-        guard ->
-          parts ++ [indent <> "  " <> imported("guard", guard, &"await e(#{&1})")]
-
-        true ->
-          parts
-      end
-
-    parts = parts ++ Enum.map(transitions, &emit_transition(&1, indent))
-
-    Enum.join(parts ++ ["#{indent}end"], "\n")
+    Enum.join(lines, "\n")
   end
+
+  defp emit_branch(branch, indent) do
+    lines =
+      ["#{indent}branch :#{name!(branch.name)} do"] ++
+        emit_guard("guard", branch, indent <> "  ") ++
+        Enum.map(branch.transitions, &emit_transition(&1, indent)) ++ ["#{indent}end"]
+
+    Enum.join(lines, "\n")
+  end
+
+  defp emit_guard(call, %{guard_ast: ast}, indent) when not is_nil(ast),
+    do: ["#{indent}#{call} e(#{Macro.to_string(ast)})"]
+
+  defp emit_guard(call, %{guard: guard}, indent) when not is_nil(guard),
+    do: [indent <> imported("guard", guard, &"#{call} e(#{&1})")]
+
+  defp emit_guard(_call, _action, _indent), do: []
 
   defp emit_transition(%{variable: var, ast: ast}, indent) when not is_nil(ast),
     do: indent <> "  " <> next_call(var, Macro.to_string(ast))

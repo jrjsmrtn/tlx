@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+**Fixes a regression in v0.5.9 for anyone who imports PlusCal.** Guards and invariants that compare a variable with an atom, such as `pc = "idle"`, were imported as comments. An action without its guard means something else. Import those files again. TLA+ import was not affected.
+
+### Fixed (Sprint 77, part 1 — PlusCal importer)
+
+- The PlusCal importer reads expressions with the same parser as the TLA+ importer. Comparisons with atoms work again, and sets, quantifiers and function values are now read too.
+- The importer keeps the branches of an action, with their guards. It dropped them without saying so. PlusCal has no names for branches, so they are called `branch_1`, `branch_2` and so on.
+- The loop that PlusCal output puts around several actions is no longer imported as an action called `main`.
+- The TLA+ importer reads string literals.
+
 ## [0.5.9] - 2027-01-02
 
 **Specs with processes change meaning, and may now fail.** TLC used to check a single worker, whatever the set, so its OK could be wrong. Run `mix tlx.check` again on specs that use `process`.

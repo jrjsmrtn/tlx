@@ -40,7 +40,7 @@ defmodule TLX.Importer.PlusCalParser do
     }
   end
 
-  alias TLX.Importer.Codegen
+  alias TLX.Importer.{Codegen, ExprParser}
 
   @doc """
   Convert parsed PlusCal into TLX DSL source code.
@@ -83,7 +83,7 @@ defmodule TLX.Importer.PlusCalParser do
     |> Enum.reject(&String.starts_with?(&1, "===="))
     |> Enum.flat_map(fn line ->
       case Regex.run(~r/^(\w+) == (.+)$/, line) do
-        [_, name, expr] -> [%{name: name, expr: expr}]
+        [_, name, expr] -> [%{name: name, expr: expr, ast: expression_ast(expr)}]
         _ -> []
       end
     end)
@@ -205,8 +205,14 @@ defmodule TLX.Importer.PlusCalParser do
       Regex.split(~r/(?:^|\n)\s*(\w+):(?:\s)/m, body, include_captures: true)
       |> Enum.reject(&(&1 == ""))
 
-    extract_labeled_actions(parts, syntax)
+    parts
+    |> extract_labeled_actions(syntax)
+    |> Enum.reject(&loop?/1)
   end
+
+  # The label that TLX puts on the loop around several actions is not an action.
+  defp loop?(%{name: "main", body: body}), do: body =~ ~r/\Awhile\b/
+  defp loop?(_action), do: false
 
   defp extract_labeled_actions(parts, syntax) do
     # Rebuild label+body pairs
@@ -242,7 +248,9 @@ defmodule TLX.Importer.PlusCalParser do
 
     %{
       name: label,
+      body: body,
       guard: guard,
+      guard_ast: expression_ast(guard),
       transitions: transitions,
       branches: branches
     }
@@ -251,20 +259,38 @@ defmodule TLX.Importer.PlusCalParser do
   defp extract_await(body) do
     case Regex.run(~r/^await\s+(.+?);(.*)$/s, body) do
       [_, guard_expr, rest] ->
-        {pluscal_to_tla_guard(String.trim(guard_expr)), String.trim(rest)}
+        {String.trim(guard_expr), String.trim(rest)}
 
       _ ->
         {nil, body}
     end
   end
 
-  defp pluscal_to_tla_guard(expr) do
-    # PlusCal uses `=` for comparison, convert to TLA+ form for codegen
-    expr
+  # Returns nil when the expression does not parse. Codegen then tries the text,
+  # and writes a comment if that fails too.
+  defp expression_ast(nil), do: nil
+
+  defp expression_ast(text) do
+    case ExprParser.parse(text) do
+      {:ok, ast} -> strings_to_atoms(ast)
+      {:error, _reason} -> nil
+    end
+  end
+
+  # PlusCal output writes atoms as strings. A string that cannot be the name of a
+  # TLA+ constant was not one of them.
+  defp strings_to_atoms(ast) do
+    Macro.prewalk(ast, fn
+      text when is_binary(text) and text not in ["true", "false"] ->
+        if text =~ ~r/\A[A-Za-z_]\w*\z/, do: String.to_atom(text), else: text
+
+      node ->
+        node
+    end)
   end
 
   defp extract_transitions_or_branches(body, syntax) do
-    if String.contains?(body, "either") do
+    if body =~ ~r/(?<!end )\beither\b/ do
       {[], parse_branches(body, syntax)}
     else
       {parse_assignments(body), []}
@@ -274,32 +300,59 @@ defmodule TLX.Importer.PlusCalParser do
   defp parse_assignments(body) do
     Regex.scan(~r/(\w+)\s*:=\s*(.+?);/s, body)
     |> Enum.map(fn [_, var, expr] ->
-      %{variable: var, expr: String.trim(expr)}
+      expr = String.trim(expr)
+      %{variable: var, expr: expr, ast: expression_ast(expr)}
     end)
   end
 
-  defp parse_branches(body, :c_syntax) do
-    # Split on either/or keywords, extract brace-delimited blocks
-    Regex.scan(~r/(?:either|or)\s*\{(.*?)\}/s, body)
-    |> Enum.map(fn [_, branch_body] ->
-      transitions = parse_assignments(branch_body)
-      %{guard: nil, transitions: transitions}
+  defp parse_branches(body, syntax) do
+    body
+    |> branch_bodies(syntax)
+    |> Enum.with_index(1)
+    |> Enum.map(fn {branch_body, index} ->
+      {guard, rest} = branch_body |> String.trim() |> extract_await()
+
+      # PlusCal has no names for branches.
+      %{
+        name: "branch_#{index}",
+        guard: guard,
+        guard_ast: expression_ast(guard),
+        transitions: parse_assignments(rest)
+      }
     end)
   end
 
-  defp parse_branches(body, :p_syntax) do
-    # Split on either/or keywords, up to end either
+  defp branch_bodies(body, :c_syntax) do
+    case Regex.split(~r/\b(?:either|or)\s*\{/, body, parts: 2) do
+      [_before, rest] ->
+        # The text of an action ends with the `or {` of the next one, which is
+        # never closed here.
+        case take_block(rest, 0, "") do
+          {branch, rest} -> [branch | branch_bodies(rest, :c_syntax)]
+          :unclosed -> []
+        end
+
+      _ ->
+        []
+    end
+  end
+
+  defp branch_bodies(body, :p_syntax) do
     inner =
-      case Regex.run(~r/either\s*\n?(.*?)end either;/s, body) do
+      case Regex.run(~r/(?<!end )\beither\b(.*?)end either;/s, body) do
         [_, inner] -> inner
         _ -> body
       end
 
-    inner
-    |> String.split(~r/\bor\b/)
-    |> Enum.map(fn branch_body ->
-      transitions = parse_assignments(branch_body)
-      %{guard: nil, transitions: transitions}
-    end)
+    String.split(inner, ~r/\bor\b/)
   end
+
+  # Reads up to the brace that closes the block. Set literals have braces too.
+  defp take_block("", _depth, _acc), do: :unclosed
+  defp take_block("}" <> rest, 0, acc), do: {acc, rest}
+  defp take_block("}" <> rest, depth, acc), do: take_block(rest, depth - 1, acc <> "}")
+  defp take_block("{" <> rest, depth, acc), do: take_block(rest, depth + 1, acc <> "{")
+
+  defp take_block(<<char::utf8, rest::binary>>, depth, acc),
+    do: take_block(rest, depth, acc <> <<char::utf8>>)
 end
