@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.13] - 2027-01-02
+
 **Import your files again if you used `mix tlx.import`.** Both importers left things out without saying so, also from TLA+ that TLX wrote. Two branches of an action became two values for one variable, and the guard of a branch, `pick`, `initial` and fairness were lost. `mix tlx.check` and the simulator are not affected.
 
 **A spec can stop compiling** when it binds a name that is already taken, as in `forall(:n, ...)` next to a variable `:n`. TLC refused such a spec. One that was only ever simulated has to rename the bound name.
