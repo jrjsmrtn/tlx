@@ -103,6 +103,13 @@ For each stale spec:
 Direct the user to the `formal-spec` skill's Phase 2B (enrichment)
 for any new actions or fields that need invariants.
 
+## Catch Drift in Tests
+
+Timestamps and diffs say that a spec may be stale. A test that watches the process with
+`TLX.Conformance.watch/4` and `assert_allowed/1` fails when the code does something that
+the spec forbids. Suggest one for each stale spec whose source is a `GenServer` or a
+`gen_statem`.
+
 ## CI Integration
 
 Add to a pre-push hook or CI step:

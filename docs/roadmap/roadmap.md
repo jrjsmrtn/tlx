@@ -253,15 +253,15 @@ Sprint 16 — Proper parsers and AST-based code gen:
 
 ## Proposed Sprints
 
-| Sprint | Phase   | Plan                                                                         |
-| ------ | ------- | ---------------------------------------------------------------------------- |
-| 44     | Tooling | Check running code against its spec — [plan](../sprints/sprint-0044-plan.md) |
+| Sprint | Phase   | Plan                                                                            |
+| ------ | ------- | ------------------------------------------------------------------------------- |
+| 44     | Tooling | Check running code against its spec — plan (`docs/sprints/sprint-0044-plan.md`) |
 
 ### Sprint 44: Check Running Code Against Its Spec
 
 A test watches a running process and fails when it does something its spec forbids. The
 same record says which actions of the spec the tests never reached. The
-[plan](../sprints/sprint-0044-plan.md) says why this replaced the earlier idea of a
+plan (`docs/sprints/sprint-0044-plan.md`) says why this replaced the earlier idea of a
 coverage report alone.
 
 ### Sprints 54–59: Round-Trip Track (ADR-0013) — shipped

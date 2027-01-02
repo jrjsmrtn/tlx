@@ -93,6 +93,20 @@ All extraction tasks accept `--output file.ex` and `--format pattern|codegen`.
 - `mix tlx.list` — discover spec modules in the project
 - `mix tlx.watch MySpec` — auto-simulate on file changes
 
+### Check running code against a spec
+
+In an ExUnit test, for a `GenServer` or a `gen_statem`:
+
+```elixir
+watch = TLX.Conformance.watch(pid, MySpec, fn s -> %{state: s.status} end)
+# call the process
+TLX.Conformance.assert_allowed(watch)
+```
+
+- Show every spec variable that the code has a value for. What the function leaves out cannot fail.
+- Give each constant a small value: `constants: %{max: 3}`.
+- For LiveView or Ash, use `TLX.Conformance.new/2`, then `observe/2` before the first action and after each one.
+
 ### Extract spec skeletons
 
 - `mix tlx.gen.from_state_machine MyModule` — from gen_statem

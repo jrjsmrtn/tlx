@@ -2,7 +2,7 @@
 
 **Target Version**: v0.5.16 (part 1), v0.5.17 (part 2)
 **Phase**: Tooling
-**Status**: Proposed
+**Status**: In progress. Part 1 is done, part 2 is not started.
 
 ## Goal
 
@@ -96,7 +96,7 @@ the same change, both count, and the report says so.
    so neither needs code of its own in TLX.
 4. A clear error when the function returns a variable that the spec does not have, when a
    constant has no value, or when the first observation fits no state.
-5. ADR-0023, "Running Code Is Checked Against the Spec's States".
+5. ADR-0023, "Running Code Is Checked Against the States of the Spec".
 6. A how-to guide, and the `formal-spec` and `spec-drift` skills point to it.
 
 **Part 2: the report**
@@ -121,6 +121,8 @@ the same change, both count, and the report says so.
 - A callback that does two spec actions at once is reported as forbidden.
 - The check is as sharp as the function: what it leaves out cannot fail.
 - `gen_statem` data is not checked. Only the state name is.
+- It compares states, and does not know which call caused a change. Found while writing the
+  guide: a push that unlocks a turnstile passes, because a coin may do the same.
 
 ## How it will be checked
 

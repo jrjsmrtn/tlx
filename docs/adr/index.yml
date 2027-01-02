@@ -106,3 +106,8 @@ architectural:
     file: 0022-atom-keys-are-model-values.md
     title: "Atom Keys Are Model Values"
     status: Accepted
+
+  - id: 23
+    file: 0023-running-code-is-checked-against-the-states-of-the-spec.md
+    title: "Running Code Is Checked Against the States of the Spec"
+    status: Accepted

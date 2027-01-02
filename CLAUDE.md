@@ -18,9 +18,9 @@ A Spark DSL for writing TLA+/PlusCal specifications, with TLA+ emission for TLC 
 ## Current Development Status
 
 - **Latest Release**: v0.5.15
-- **Status**: Active — 9 example specs, 1211 unit + 114 integration tests, Diátaxis docs complete
+- **Status**: Active — 9 example specs, 1235 unit + 115 integration tests, Diátaxis docs complete
 - **Completed sprints**: 1-79 + refinement (ADR-0013 round-trip track shipped)
-- **Proposed sprints**: 44 (check running code against its spec)
+- **Proposed sprints**: 44 part 2 (report the spec actions that no test reached)
 
 ## Foundational ADRs
 
@@ -140,6 +140,7 @@ Key TLA+/PlusCal concepts mapped to DSL constructs:
 - The `{:expr, quoted}` wrapper carries Elixir AST through Spark schema validation without interpretation
 - `nil` is a model value (ADR-0017); `TLX.Variable.has_default?` tells a `nil` default from no default
 - The simulator raises for anything it cannot run. Add a row to `test/support/verdict_specs.ex` for each new construct: the simulator and TLC must both give its verdict
+- `TLX.Conformance` (ADR-0023) follows running code through the states from `TLX.Simulator.explore/2`. It compares states and does not know which call caused a change
 - Keys of maps and records are atoms like any other (ADR-0022): `(a :> 1)`, never `[a |-> 1]`, whose keys are strings
 - Processes (ADR-0018): `TLX.Processes.expand/1` rewrites process actions in terms of `self`, for the TLA+ emitter and the simulator. PlusCal has processes of its own, so it does not use it
 - PlusCal (ADR-0019): one macro per action in one loop, from `TLX.Emitter.PlusCal` for both syntaxes. Fairness is left out, and `PlusCal.left_out/1` says what else is
