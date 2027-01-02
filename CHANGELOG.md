@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed (Sprint 71 — transition targets in processes)
+
+- The verifier for `next` targets crashed on every spec containing a `process`, printing `Exception while verifying` with a `FunctionClauseError`. An undeclared variable in a process action was therefore never reported properly. Process actions are now checked, and valid process specs compile without the warning.
+- `next` targets inside `pick` are now checked. An undeclared variable there was silently accepted.
+
 ## [0.5.3] - 2026-07-25
 
 Patch release. Adds scalar constant binding, without which no spec that compares against or does arithmetic on a `constant` could be model-checked at all.

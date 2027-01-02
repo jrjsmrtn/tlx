@@ -4,7 +4,7 @@ Date: 2026-04-26
 
 ## Status
 
-Accepted
+Accepted, amended 2027-01-02: `NestingDepth` withdrawn (see [Amendment](#amendment-2027-01-02-nestingdepth-withdrawn))
 
 ## Context
 
@@ -38,7 +38,6 @@ TLX ships a Credo plugin under `TLX.Credo.Check.*`, bundled with the TLX library
 
     %{configs: [%{checks: %{enabled: [
       {TLX.Credo.Check.ExplicitConstants, []},
-      {TLX.Credo.Check.NestingDepth, []},
     ]}}]}
 
 No auto-loading. The Credo `requires` mechanism is reserved for project-local checks.
@@ -50,14 +49,19 @@ No auto-loading. The Credo `requires` mechanism is reserved for project-local ch
 - `:tlx` — every TLX-provided check carries this tag. Lets users select all TLX checks via `mix credo --checks-with-tag tlx`.
 - `:tla_formality` — checks that recommend the explicit-form Layer 3 enforcement from ADR-0014. Distinguishes "make this look like a TLA+ veteran wrote it" checks from checks targeting genuine bug classes.
 
-**Initial check set.** Two checks ship in the first cut:
+**Initial check set.** One check ships in the first cut:
 
 - **`TLX.Credo.Check.ExplicitConstants`** — category `:readability`, tags `[:tlx, :tla_formality]`. Flags specs that rely on auto-derived `CONSTANTS` instead of declaring them explicitly via the DSL's explicit form (Layer 1 of ADR-0014). Necessarily downstream of the DSL surface that introduces explicit `CONSTANTS` declarations — the check can be defined now but only fires once that surface lands.
-- **`TLX.Credo.Check.NestingDepth`** — category `:warning`, tag `[:tlx]`. Flags DSL nesting that reaches three levels (e.g. `process > action > branch`), which triggers a non-fatal `FunctionClauseError` warning in Spark 2.6. Independent of any DSL surface change; can land immediately.
 
 A third check, identifier naming conventions (mapping Elixir atom case to idiomatic TLA+ symbol case), is anticipated but its DSL surface and convention boundaries are not yet settled. It is excluded from the initial set and will land when its scope is clear.
 
 **Scope boundary.** This ADR establishes the packaging architecture and the initial check set. Future checks following the same pattern (standard category, `:tlx` tag, opt-in registration) can be added without a new ADR. A new ADR is required only if the architecture changes — for example, if checks need to be split into a separate package, if categorization conventions shift, or if a default-on policy is reconsidered.
+
+## Amendment (2027-01-02): NestingDepth withdrawn
+
+The initial check set also listed `TLX.Credo.Check.NestingDepth`, to flag nesting of three levels or more because it was thought to trigger a `FunctionClauseError` warning in Spark. That was a wrong diagnosis, which the Context section above still reflects. The warning came from a bug in `TLX.Verifiers.TransitionTargets` that affected every spec with a process, at any depth. [Sprint 71](../sprints/sprint-0071-plan.md) fixed it, so there is nothing left to lint.
+
+The packaging, discovery, default state and categorization decisions are unchanged.
 
 ## Consequences
 
