@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.11] - 2027-01-02
+
 **All PlusCal output changes.** It could give a false OK, for instance for any spec with a single action. Write your PlusCal files again, and use `TLX.Emitter.Config.emit(spec, format: :pluscal)` for the `.cfg`. TLA+ output and `mix tlx.check` are not affected.
 
 ### Changed (Sprint 77, part 2 — PlusCal output)
