@@ -9,6 +9,7 @@
 
 | Sprint | Phase                      | Version          | Status   | Plan                             | Retrospective                              |
 | ------ | -------------------------- | ---------------- | -------- | -------------------------------- | ------------------------------------------ |
+| 78     | Model Checking Correctness | v0.5.12, v0.5.13 | Planned  | [Plan](sprint-0078-plan.md)      | —                                          |
 | 77     | Model Checking Correctness | v0.5.10, v0.5.11 | Complete | [Plan](sprint-0077-plan.md)      | [Retro](sprint-0077-retrospective.md)      |
 | 76     | Model Checking Correctness | v0.5.9           | Complete | [Plan](sprint-0076-plan.md)      | [Retro](sprint-0076-retrospective.md)      |
 | 75     | Model Checking Correctness | v0.5.8           | Complete | [Plan](sprint-0075-plan.md)      | [Retro](sprint-0075-retrospective.md)      |
