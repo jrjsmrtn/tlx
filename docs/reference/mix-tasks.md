@@ -24,6 +24,7 @@ mix tlx.emit MySpec --output spec.tla --cfg spec.cfg   # and the configuration f
 | ---------------- | ------- | ------------------------------------------------------------------------------------------------------- |
 | `--format`, `-f` | `tla`   | Output format: `tla`, `pluscal-c`, `pluscal-p`, `elixir`, `dot`, `mermaid`, `plantuml`, `d2`, `symbols` |
 | `--output`, `-o` | stdout  | Write to file instead of stdout                                                                         |
+| `--cfg`          | none    | Also write the TLC configuration to this file. For `tla`, `pluscal-c` and `pluscal-p`                   |
 
 The `dot` format generates a GraphViz digraph. The `mermaid` format generates a Mermaid `stateDiagram-v2` that renders natively in GitHub, hexdocs, GitLab, and Obsidian markdown. The `plantuml` format generates PlantUML `@startuml`/`@enduml` (for enterprise tools, Confluence, IntelliJ). The `d2` format generates D2 (Terrastruct) diagrams. All diagram formats work best for specs with atom-valued state variables.
 

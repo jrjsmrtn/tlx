@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.15] - 2027-01-02
+
+**Coming from 0.5.7?** Read [How to Upgrade from 0.5.7](https://github.com/jrjsmrtn/tlx/blob/main/docs/howto/upgrade-from-0.5.7.md).
+
+### Added
+
+- A guide to upgrade from 0.5.7. It lists what stops compiling, what to check again, and which files to write again.
+- The reference of `mix tlx.emit` lists the `--cfg` flag in its table.
+
 ## [0.5.14] - 2027-01-02
 
 **A spec can stop compiling** when a key of a map or a `record` is also the name of a variable, a constant, an action, an invariant or a property. Rename one of them. A spec with an `atoms` list has to list its keys too.
