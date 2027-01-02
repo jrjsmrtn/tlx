@@ -1,8 +1,8 @@
 # Sprint 71 — Verify Transition Targets in Processes
 
-**Target Version**: v0.5.4
+**Target Version**: v0.5.4 (released 2027-01-02)
 **Phase**: Model Checking Correctness
-**Status**: Complete, not yet released
+**Status**: Complete
 
 ## Context
 
@@ -89,7 +89,7 @@ are historical records and stay as they are.
 - [x] Process-local variables are accepted as targets in their own process only
 - [x] The full suite, including `:integration`, passes with no
       `Exception while verifying` in its output
-- [ ] All pre-push gates and CI pass (pending the push)
+- [x] All pre-push gates and CI pass
 
 ## Risks
 
