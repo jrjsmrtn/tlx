@@ -28,6 +28,7 @@ defmodule TLX.Emitter.Elixir do
       "defmodule #{module_name} do",
       "  use TLX.Spec",
       "",
+      emit_extends(Extension.get_opt(module, [:spec_config], :extends, [], [])),
       emit_atoms(Atoms.declared(module)),
       emit_variables(variables),
       emit_constants(constants),
@@ -44,6 +45,9 @@ defmodule TLX.Emitter.Elixir do
   # TypeOK invariants added by TLX.Transformers.TypeOK. They have no Elixir
   # syntax, and compiling the output generates them again.
   defp generated?(invariant), do: invariant.generated?
+
+  defp emit_extends(modules) when modules in [nil, []], do: nil
+  defp emit_extends(modules), do: indent(1, "extends #{inspect(modules)}") <> "\n"
 
   defp emit_atoms(nil), do: nil
   defp emit_atoms(atoms), do: indent(1, "atoms #{inspect(atoms, limit: :infinity)}") <> "\n"
@@ -172,8 +176,8 @@ defmodule TLX.Emitter.Elixir do
 
   # Expression formatting — back to Elixir syntax
   defp fmt({:expr, ast}), do: fmt_ast(ast)
-  defp fmt({:forall, var, set, expr}), do: "forall(:#{var}, #{fmt_set(set)}, e(#{fmt(expr)}))"
-  defp fmt({:exists, var, set, expr}), do: "exists(:#{var}, #{fmt_set(set)}, e(#{fmt(expr)}))"
+  defp fmt({:forall, var, set, expr}), do: "forall(:#{var}, #{fmt_own_set(set)}, e(#{fmt(expr)}))"
+  defp fmt({:exists, var, set, expr}), do: "exists(:#{var}, #{fmt_own_set(set)}, e(#{fmt(expr)}))"
   defp fmt({:ite, c, t, e}), do: "ite(#{fmt(c)}, #{fmt(t)}, #{fmt(e)})"
   defp fmt({:let_in, var, binding, body}), do: "let_in(:#{var}, #{fmt(binding)}, #{fmt(body)})"
   defp fmt({:union, a, b}), do: "union(#{fmt(a)}, #{fmt(b)})"
@@ -223,6 +227,10 @@ defmodule TLX.Emitter.Elixir do
 
   defp fmt(val), do: Format.format_expr(val, @symbols)
 
+  # These quantifiers can be outside `e(...)`, and then a variable in the set needs one.
+  defp fmt_own_set(set) when is_tuple(set), do: "e(#{fmt(set)})"
+  defp fmt_own_set(set), do: fmt_set(set)
+
   # A bare atom is the name of a set.
   defp fmt_set(set) when is_atom(set), do: inspect(set)
 
@@ -242,43 +250,17 @@ defmodule TLX.Emitter.Elixir do
     do: "weak_until(#{fmt_temporal(p)}, #{fmt_temporal(q)})"
 
   defp fmt_temporal({:expr, ast}), do: "e(#{fmt_ast(ast)})"
-  defp fmt_temporal(other), do: fmt(other)
+  defp fmt_temporal(other), do: fmt_val(other)
 
-  # Elixir if — round-trips naturally
-  defp fmt_ast({:if, _, [cond, [do: then_expr, else: else_expr]]}),
-    do: "if #{fmt_ast(cond)}, do: #{fmt_ast(then_expr)}, else: #{fmt_ast(else_expr)}"
-
-  # Quantifiers — 3-tuple AST form from e(forall(...)) / e(exists(...))
-  defp fmt_ast({:forall, meta, [var, set, expr]}) when is_list(meta),
-    do: "forall(:#{var}, #{fmt_set(set)}, #{fmt_ast(expr)})"
-
-  defp fmt_ast({:exists, meta, [var, set, expr]}) when is_list(meta),
-    do: "exists(:#{var}, #{fmt_set(set)}, #{fmt_ast(expr)})"
-
-  # Written as the calls that they are, because TLA+ notation is not Elixir
-  defp fmt_ast({op, meta, [_ | _] = args}) when op in [:at, :except, :in_set] and is_list(meta),
-    do: "#{op}(#{Enum.map_join(args, ", ", &fmt_ast/1)})"
-
-  defp fmt_ast({:set_of, meta, [elements]}) when is_list(meta) and is_list(elements),
-    do: "set_of([#{Enum.map_join(elements, ", ", &fmt_ast/1)}])"
-
-  # Elixir and/or/not need paren_if_compound on sub-expressions
-  defp fmt_ast({:and, _, [l, r]}), do: "#{paren_if_compound(l)} and #{paren_if_compound(r)}"
-  defp fmt_ast({:or, _, [l, r]}), do: "#{paren_if_compound(l)} or #{paren_if_compound(r)}"
-  defp fmt_ast({:not, _, [inner]}), do: "not (#{fmt_ast(inner)})"
-  # Delegate all other AST nodes to shared Format
   defp fmt_ast(ast), do: Format.format_ast(ast, @symbols)
 
   # Wrap in e() only when the value is an expression tuple, not a bare literal
   defp fmt_val({:expr, _} = expr), do: "e(#{fmt(expr)})"
   defp fmt_val({:forall, _, _, _} = q), do: fmt(q)
   defp fmt_val({:exists, _, _, _} = q), do: fmt(q)
+  # Inside `e(...)`, the arguments need no `e(...)` of their own.
+  defp fmt_val(call) when is_tuple(call), do: "e(#{fmt(call)})"
   defp fmt_val(val), do: fmt(val)
-
-  defp paren_if_compound({op, _, _} = ast) when op in [:and, :or, :not],
-    do: "(#{fmt_ast(ast)})"
-
-  defp paren_if_compound(ast), do: fmt_ast(ast)
 
   defp indent(depth, text), do: String.duplicate("  ", depth) <> text
 end

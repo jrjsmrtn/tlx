@@ -18,9 +18,10 @@ A Spark DSL for writing TLA+/PlusCal specifications, with TLA+ emission for TLC 
 ## Current Development Status
 
 - **Latest Release**: v0.5.11
-- **Status**: Active — 9 example specs, 891 unit + 109 integration tests, Diátaxis docs complete
+- **Status**: Active — 9 example specs, 914 unit + 114 integration tests, Diátaxis docs complete
 - **Completed sprints**: 1-77 + refinement (ADR-0013 round-trip track shipped)
-- **Proposed sprints**: 78 (brackets in emitted expressions, silent importer losses), 44 (state/transition coverage tooling)
+- **In progress**: 78 (part 1, brackets in emitted expressions, done; part 2, silent importer losses, proposed)
+- **Proposed sprints**: 44 (state/transition coverage tooling)
 
 ## Foundational ADRs
 
@@ -142,6 +143,7 @@ Key TLA+/PlusCal concepts mapped to DSL constructs:
 - The simulator raises for anything it cannot run. Add a row to `test/support/verdict_specs.ex` for each new construct: the simulator and TLC must both give its verdict
 - Processes (ADR-0018): `TLX.Processes.expand/1` rewrites process actions in terms of `self`, for the TLA+ emitter and the simulator. PlusCal has processes of its own, so it does not use it
 - PlusCal (ADR-0019): one macro per action in one loop, from `TLX.Emitter.PlusCal` for both syntaxes. Fairness is left out, and `PlusCal.left_out/1` says what else is
+- Brackets (ADR-0020): an operand gets them by default. A new operator needs a clause in `kind/1` of `TLX.Emitter.Format` and a case in `test/support/generated_expressions.ex`, which TLC evaluates
 - Importers never copy text from a file into the generated source: an unparsed expression becomes an escaped comment, and names go through `name!/1` in `TLX.Importer.Codegen`
 - Atom values are auto-declared as TLA+ CONSTANTS via `TLX.Emitter.Atoms`; an `atoms` list makes them closed, enforced by `TLX.Transformers.ClosedAtoms`. The opt-in Credo check `TLX.Credo.Check.ExplicitAtoms` recommends the list; it reads source, because `mix credo` does not compile the project
 - Refinement uses TLA+ INSTANCE/WITH with auto-generated identity mappings for abstract spec atoms

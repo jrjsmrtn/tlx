@@ -482,7 +482,7 @@ defmodule TLX.Importer.ExprParserTest do
     end
 
     test "parses s \\o t" do
-      expected = {:seq_concat, [], [{:s, [], nil}, {:t, [], nil}]}
+      expected = {:concat, [], [{:s, [], nil}, {:t, [], nil}]}
       assert {:ok, ^expected} = ExprParser.parse("s \\o t")
     end
   end

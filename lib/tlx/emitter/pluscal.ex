@@ -149,7 +149,7 @@ defmodule TLX.Emitter.PlusCal do
 
   # Inside `e(...)`, the two sides are quoted code.
   defp initial_value({:==, _, [variable, value]}),
-    do: initial_value(variable, "= #{expr({:expr, value})}")
+    do: initial_value(variable, "= #{assigned({:expr, value})}")
 
   defp initial_value({:in_set, meta, [variable, set]}) when is_list(meta),
     do: initial_value(variable, "\\in #{set({:expr, set})}")
@@ -323,7 +323,7 @@ defmodule TLX.Emitter.PlusCal do
   defp render_one({:assign, transitions}, _syntax, depth) do
     indent(
       depth,
-      Enum.map_join(transitions, " || ", &"#{&1.variable} := #{expr(&1.expr)}") <> ";"
+      Enum.map_join(transitions, " || ", &"#{&1.variable} := #{assigned(&1.expr)}") <> ";"
     )
   end
 
@@ -382,6 +382,7 @@ defmodule TLX.Emitter.PlusCal do
   end
 
   defp value(value), do: Format.format_value(value, @symbols)
+  defp assigned(expression), do: Format.format_assigned(expression, @symbols)
   defp expr(expression), do: Format.format_expr(expression, @symbols)
   defp set(set), do: Format.format_pick_set(set, @symbols)
 end

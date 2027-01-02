@@ -76,6 +76,8 @@ Three symbol tables: `tla_symbols`, `unicode_symbols`, `elixir_symbols`. Each em
 defp format_ast(ast), do: Format.format_ast(ast, @symbols)
 ```
 
+An operand gets brackets unless the formatter knows that it needs none. It does not use the precedence of TLA+. See [ADR-0020](../adr/0020-brackets-do-not-rely-on-precedence.md). Quoted code in the Elixir output is printed by Elixir itself.
+
 Key functions:
 
 - `format_ast(ast, symbols)` — format an Elixir AST node (operators, quantifiers, function calls, literals)
@@ -195,4 +197,5 @@ A CI gate at `test/integration/emitter_coverage_test.exs` asserts parser coverag
 - [ADR-0004: Emit TLA+, don't reimplement TLC](../adr/0004-emit-tla-not-reimplement-tlc.md) — the fundamental boundary
 - [ADR-0005: {:expr, quoted} wrapper](../adr/0005-expr-wrapper-for-ast-passthrough.md) — how expressions flow through the pipeline
 - [ADR-0006: Shared Format module](../adr/0006-shared-format-module-with-symbol-tables.md) — how emitters share formatting
+- [ADR-0020: Brackets](../adr/0020-brackets-do-not-rely-on-precedence.md) — why some output has more brackets than it needs
 - [ADR-0013: Importer scope](../adr/0013-importer-scope-lossless-for-tlx-output.md) — lossless round-trip for TLX-emitted output, best-effort for hand-written

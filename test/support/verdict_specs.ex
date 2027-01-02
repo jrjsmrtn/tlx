@@ -138,7 +138,25 @@ defmodule TLX.VerdictSpecs do
     {:NameClash, :violated,
      "variable :main, 0\naction :main_ do\n guard(e(main < 3))\n next :main, e(main + 1)\nend\ninvariant :safe, e(main < 3)",
      []},
-    {:NoActions, :holds, "variable :x, 0\ninvariant :safe, e(x == 0)", []}
+    {:NoActions, :holds, "variable :x, 0\ninvariant :safe, e(x == 0)", []},
+    {:SumTimes, :violated,
+     "variable :qty, 0\nvariable :total, 0\naction :add do\n guard(e(qty < 3))\n next :qty, e(qty + 1)\n next :total, e((qty + 1) * 10)\nend\ninvariant :safe, e(total < 30)",
+     []},
+    {:IfAnd, :violated,
+     "variable :mode, :a\nvariable :n, 0\naction :go do\n guard(e(n < 3))\n next :n, e(n + 1)\nend\ninvariant :safe, e((if mode == :a, do: true, else: false) and n < 2)",
+     []},
+    {:ForallImplies, :holds,
+     "variable :n, 0\naction :go do\n next :n, 1\nend\ninvariant :safe, implies(forall(:p, [1, 2], e(p > 1)), e(n == 5))",
+     []},
+    {:ProcExceptInE, :violated,
+     "process :node do\n set [1, 2]\n variable :m, nil\n action :fill do\n  guard(e(m == nil))\n  next :m, e(fn_of(:q, set_of([1, 2]), 0))\n end\n action :go do\n  guard(e(m != nil))\n  next :m, e(except(:m, self, 1))\n end\nend\ninvariant :safe, e(implies(at(m, 1) != nil, at(at(m, 1), 1) == 0))",
+     []},
+    {:DivNegative, :holds,
+     "variable :n, 1\naction :go do\n guard(e(n > -3))\n next :n, e(n - 1)\nend\ninvariant :safe, e(div(n, 2) * 2 + rem(n, 2) == n and rem(n, 2) >= 0)\ninvariant :down, e(div(0 - 3, 2) == 0 - 2)",
+     []},
+    {:EmptyRange, :holds,
+     "variable :n, 0\naction :go do\n next :n, e(cardinality(range(2, 0)))\nend\ninvariant :safe, e(n == 0)",
+     []}
   ]
 
   # The simulator refuses `initial`, so only TLC gives these answers.

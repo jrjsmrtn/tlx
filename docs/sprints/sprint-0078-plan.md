@@ -2,7 +2,7 @@
 
 **Target Version**: v0.5.12 for part 1, v0.5.13 for part 2
 **Phase**: Model Checking Correctness
-**Status**: Planned
+**Status**: Part 1 finished 2027-01-02, part 2 planned
 
 ## Goal
 
@@ -57,7 +57,9 @@ The fault is in `TLX.Emitter.Format`, which every text output uses:
 - **Symbols**, for reading only.
 
 It is at least as old as the shared formatter of 2026-03-30, so it is in every
-version on Hex since then. The simulator is right.
+version on Hex since then. The simulator is right about these. Part 1 found that it
+was wrong about rounding and empty ranges: see the
+[retrospective](sprint-0078-retrospective.md).
 `ExprParser` keeps the brackets it reads, in the three expressions tried.
 
 ### TLC failures in the first state are called `unknown`
@@ -118,6 +120,10 @@ TLX writes none of these statements itself. They come from hand-written files.
 9. `mix tlx.emit --format pluscal-c --output spec.tla` also writes `spec.cfg`, or a
    new option does. To decide: see below.
 
+10. The Elixir and symbols outputs write `pick`, `initial` and `refines`, which they
+    leave out without saying so. Found during part 1: an action with a `pick` loses
+    its assignments in the Elixir output.
+
 ## How it will be checked
 
 - **Generated expressions.** A test builds random expressions, formats them, reads
@@ -149,17 +155,18 @@ TLX writes none of these statements itself. They come from hand-written files.
 
 Part 1:
 
-- [ ] The `total` spec is violated in TLC
-- [ ] The simulator and TLC agree on all 31 expressions, and on the generated ones
-- [ ] Generated expressions come back from TLA+ and from Elixir output unchanged
-- [ ] An invariant that is false in the first state is reported by name
-- [ ] The TLC answer of every example and of every row of `TLX.VerdictSpecs` is unchanged
+- [x] The `total` spec is violated in TLC
+- [x] The simulator and TLC agree on all 31 expressions, and on the generated ones
+- [x] Generated expressions come back from TLA+ and from Elixir output unchanged
+- [x] An invariant that is false in the first state is reported by name
+- [x] The TLC answer of every example and of every row of `TLX.VerdictSpecs` is unchanged
 
 Part 2:
 
 - [ ] A spec that uses sequences survives both importers, and SANY accepts it
 - [ ] Every statement in the table above is imported or reported
 - [ ] `%{1 => 0}` works in TLC
+- [ ] The Elixir output of every spec in the tests gives the same TLA+ when compiled
 - [ ] Each binder gives a compile error for a name that is taken
 
 Both:

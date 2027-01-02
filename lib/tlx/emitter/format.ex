@@ -9,6 +9,9 @@ defmodule TLX.Emitter.Format do
   (e.g., `/\\` vs `∧` vs `and` for conjunction). The structural
   logic — walking the AST, handling operators, formatting literals —
   lives here once.
+
+  An operand gets brackets unless it clearly needs none (see `operand/4`). The
+  brackets do not rely on the precedence table of TLA+, which has conflicts.
   """
 
   @tla_symbols %{
@@ -32,9 +35,7 @@ defmodule TLX.Emitter.Format do
     atom: :unquoted,
     forall: "\\A",
     exists: "\\E",
-    member: "\\in",
-    wrap_and: true,
-    wrap_or: true
+    member: "\\in"
   }
 
   @unicode_symbols %{
@@ -58,35 +59,28 @@ defmodule TLX.Emitter.Format do
     atom: :unquoted,
     forall: "∀",
     exists: "∃",
-    member: "∈",
-    wrap_and: true,
-    wrap_or: true
+    member: "∈"
   }
 
-  @elixir_symbols %{
-    and: "and",
-    or: "or",
-    not: "not",
-    eq: "==",
-    neq: "!=",
-    gte: ">=",
-    lte: "<=",
-    gt: ">",
-    lt: "<",
-    plus: "+",
-    minus: "-",
-    mul: "*",
-    div: "div",
-    mod: "rem",
-    pow: "**",
-    true: "true",
-    false: "false",
-    atom: :elixir,
-    forall: nil,
-    exists: nil,
-    member: nil,
-    wrap_and: false,
-    wrap_or: false
+  # Elixir prints quoted code itself. This is for plain values.
+  @elixir_symbols %{true: "true", false: "false", atom: :elixir}
+
+  # {symbol, the kind of operator}
+  @binary %{
+    and: {:and, :logic},
+    or: {:or, :logic},
+    >=: {:gte, :comparison},
+    <=: {:lte, :comparison},
+    >: {:gt, :comparison},
+    <: {:lt, :comparison},
+    ==: {:eq, :comparison},
+    !=: {:neq, :comparison},
+    +: {:plus, :arithmetic},
+    -: {:minus, :arithmetic},
+    *: {:mul, :arithmetic},
+    div: {:div, :arithmetic},
+    rem: {:mod, :arithmetic},
+    **: {:pow, :arithmetic}
   }
 
   @doc "TLA+ symbol table"
@@ -105,53 +99,35 @@ defmodule TLX.Emitter.Format do
   # `e()` (e.g. `e(forall(:v, set, e(inner)))`). The outer `e/1` captures
   # the whole body as escaped AST before the inner `e/1` expands, so at
   # emit time the inner call is still `{:e, meta, [arg]}`. Unwrap it.
+  def format_ast(ast, %{atom: :elixir}), do: elixir_source(ast)
+
   def format_ast({:e, _meta, [arg]}, s), do: format_ast(arg, s)
+  def format_ast({:expr, arg}, s), do: format_ast(arg, s)
 
-  # Binary logical operators
-  def format_ast({:and, _, [l, r]}, s) do
-    inner = "#{format_ast(l, s)} #{s.and} #{format_ast(r, s)}"
-    if s.wrap_and, do: "(#{inner})", else: inner
-  end
+  # First, because a variable can have the name of a function, such as `range`.
+  # Quoted code gives a variable `nil` or a module as its context.
+  def format_ast({name, meta, context}, _s)
+      when is_atom(name) and is_list(meta) and context in [nil, Elixir],
+      do: Atom.to_string(name)
 
-  def format_ast({:or, _, [l, r]}, s) do
-    inner = "#{format_ast(l, s)} #{s.or} #{format_ast(r, s)}"
-    if s.wrap_or, do: "(#{inner})", else: inner
+  # Binary operators
+  def format_ast({op, _, [l, r]}, s) when is_map_key(@binary, op) do
+    {symbol, place} = @binary[op]
+    left = operand(l, s, &format_ast/2, {place, :left, op})
+    text = "#{left} #{s[symbol]} #{operand(r, s, &format_ast/2, place)}"
+    if place == :logic, do: "(#{text})", else: text
   end
 
   def format_ast({:not, _, [inner]}, s), do: "#{s.not}(#{format_ast(inner, s)})"
-
-  # Comparison operators
-  def format_ast({:>=, _, [l, r]}, s), do: "#{format_ast(l, s)} #{s.gte} #{format_ast(r, s)}"
-  def format_ast({:<=, _, [l, r]}, s), do: "#{format_ast(l, s)} #{s.lte} #{format_ast(r, s)}"
-  def format_ast({:>, _, [l, r]}, s), do: "#{format_ast(l, s)} #{s.gt} #{format_ast(r, s)}"
-  def format_ast({:<, _, [l, r]}, s), do: "#{format_ast(l, s)} #{s.lt} #{format_ast(r, s)}"
-  def format_ast({:==, _, [l, r]}, s), do: "#{format_ast(l, s)} #{s.eq} #{format_ast(r, s)}"
-  def format_ast({:!=, _, [l, r]}, s), do: "#{format_ast(l, s)} #{s.neq} #{format_ast(r, s)}"
-
-  # Arithmetic operators
-  def format_ast({:+, _, [l, r]}, s), do: "#{format_ast(l, s)} #{s.plus} #{format_ast(r, s)}"
-  # Unary minus — 1-element args list; must match before binary `-`
-  def format_ast({:-, _, [x]}, s), do: "#{s.minus}#{format_ast(x, s)}"
-  def format_ast({:-, _, [l, r]}, s), do: "#{format_ast(l, s)} #{s.minus} #{format_ast(r, s)}"
-  def format_ast({:*, _, [l, r]}, s), do: "#{format_ast(l, s)} #{s.mul} #{format_ast(r, s)}"
-
-  # Integer division, modulo, exponentiation — TLA+ \div, %, ^ (all in Integers module)
-  def format_ast({:div, _, [l, r]}, s),
-    do: "#{format_ast(l, s)} #{s.div} #{format_ast(r, s)}"
-
-  def format_ast({:rem, _, [l, r]}, s),
-    do: "#{format_ast(l, s)} #{s.mod} #{format_ast(r, s)}"
-
-  def format_ast({:**, _, [l, r]}, s),
-    do: "#{format_ast(l, s)} #{s.pow} #{format_ast(r, s)}"
+  def format_ast({:-, _, [x]}, s), do: "#{s.minus}#{operand(x, s, &format_ast/2, :arithmetic)}"
 
   # Quantifiers
   def format_ast({:forall, var, set, inner}, s) do
-    "#{s.forall} #{Atom.to_string(var)} #{s.member} #{format_pick_set(set, s, &format_ast/2)} : #{format_expr(inner, s)}"
+    "#{s.forall} #{Atom.to_string(var)} #{s.member} #{format_pick_set(set, s, &format_expr/2)} : #{format_expr(inner, s)}"
   end
 
   def format_ast({:exists, var, set, inner}, s) do
-    "#{s.exists} #{Atom.to_string(var)} #{s.member} #{format_pick_set(set, s, &format_ast/2)} : #{format_expr(inner, s)}"
+    "#{s.exists} #{Atom.to_string(var)} #{s.member} #{format_pick_set(set, s, &format_expr/2)} : #{format_expr(inner, s)}"
   end
 
   # Quantifiers — 3-tuple AST form from e(forall(...)) / e(exists(...)) capture.
@@ -199,17 +175,20 @@ defmodule TLX.Emitter.Format do
 
   # Function application — 3-tuple AST form (from e(at(...))) must come first
   def format_ast({:at, meta, [f, x]}, s) when is_list(meta),
-    do: "#{format_ast(f, s)}[#{format_ast(x, s)}]"
+    do: "#{operand(f, s, &format_ast/2, :closed)}[#{format_ast(x, s)}]"
 
   # Function application — from direct at/2 call
-  def format_ast({:at, f, x}, s), do: "#{format_expr(f, s)}[#{format_expr(x, s)}]"
+  def format_ast({:at, f, x}, s),
+    do: "#{operand(f, s, &format_expr/2, :closed)}[#{format_expr(x, s)}]"
 
   # Functional update (EXCEPT)
   def format_ast({:except, f, x, v}, s),
-    do: "[#{format_expr(f, s)} EXCEPT ![#{format_expr(x, s)}] = #{format_expr(v, s)}]"
+    do:
+      "[#{operand(f, s, &format_expr/2, :closed)} EXCEPT ![#{format_expr(x, s)}] = #{format_expr(v, s)}]"
 
   def format_ast({:except, meta, [f, x, v]}, s) when is_list(meta),
-    do: "[#{format_ast(f, s)} EXCEPT ![#{format_ast(x, s)}] = #{format_ast(v, s)}]"
+    do:
+      "[#{operand(f, s, &format_ast/2, :closed)} EXCEPT ![#{format_ast(x, s)}] = #{format_ast(v, s)}]"
 
   # CHOOSE — unbounded form (Sprint 64) uses `nil` set sentinel
   def format_ast({:choose, meta, [var, nil, inner]}, s) when is_list(meta),
@@ -234,22 +213,24 @@ defmodule TLX.Emitter.Format do
 
   # CASE expression
   def format_ast({:case_of, clauses}, s) when is_list(clauses) do
-    fmt = fn ast -> format_expr(ast, s) end
+    fmt = &operand(&1, s, fn ast, s -> format_expr(ast, s) end, :case)
 
     Enum.map_join(clauses, " [] ", &format_case_clause(&1, fmt))
     |> then(&"CASE #{&1}")
   end
 
   def format_ast({:case_of, meta, [clauses]}, s) when is_list(meta) and is_list(clauses) do
-    fmt = fn ast -> format_ast(ast, s) end
+    fmt = &operand(&1, s, fn ast, s -> format_ast(ast, s) end, :case)
 
     Enum.map_join(clauses, " [] ", &format_case_clause(&1, fmt))
     |> then(&"CASE #{&1}")
   end
 
   # DOMAIN
-  def format_ast({:domain, f}, s), do: "DOMAIN #{format_expr(f, s)}"
-  def format_ast({:domain, meta, [f]}, s) when is_list(meta), do: "DOMAIN #{format_ast(f, s)}"
+  def format_ast({:domain, f}, s), do: "DOMAIN #{operand(f, s, &format_expr/2, :closed)}"
+
+  def format_ast({:domain, meta, [f]}, s) when is_list(meta),
+    do: "DOMAIN #{operand(f, s, &format_ast/2, :closed)}"
 
   # Record construction
   def format_ast({:record, pairs}, s) when is_list(pairs) do
@@ -280,7 +261,7 @@ defmodule TLX.Emitter.Format do
         "![#{format_ast(k, s)}] = #{format_ast(v, s)}"
       end)
 
-    "[#{format_ast(f, s)} EXCEPT #{updates}]"
+    "[#{operand(f, s, &format_ast/2, :closed)} EXCEPT #{updates}]"
   end
 
   def format_ast({:except_many, f, pairs}, s) when is_list(pairs) do
@@ -289,25 +270,28 @@ defmodule TLX.Emitter.Format do
         "![#{format_expr(k, s)}] = #{format_expr(v, s)}"
       end)
 
-    "[#{format_expr(f, s)} EXCEPT #{updates}]"
+    "[#{operand(f, s, &format_expr/2, :closed)} EXCEPT #{updates}]"
   end
 
   # Implication / Equivalence — guarded AST form first
   def format_ast({:implies, meta, [p, q]}, s) when is_list(meta),
-    do: "(#{format_ast(p, s)} => #{format_ast(q, s)})"
+    do: "(#{operand(p, s, &format_ast/2, :logic)} => #{operand(q, s, &format_ast/2, :logic)})"
 
-  def format_ast({:implies, p, q}, s), do: "(#{format_expr(p, s)} => #{format_expr(q, s)})"
+  def format_ast({:implies, p, q}, s),
+    do: "(#{operand(p, s, &format_expr/2, :logic)} => #{operand(q, s, &format_expr/2, :logic)})"
 
   def format_ast({:equiv, meta, [p, q]}, s) when is_list(meta),
-    do: "(#{format_ast(p, s)} <=> #{format_ast(q, s)})"
+    do: "(#{operand(p, s, &format_ast/2, :logic)} <=> #{operand(q, s, &format_ast/2, :logic)})"
 
-  def format_ast({:equiv, p, q}, s), do: "(#{format_expr(p, s)} <=> #{format_expr(q, s)})"
+  def format_ast({:equiv, p, q}, s),
+    do: "(#{operand(p, s, &format_expr/2, :logic)} <=> #{operand(q, s, &format_expr/2, :logic)})"
 
   # Range set — guarded AST form first
   def format_ast({:range, meta, [a, b]}, s) when is_list(meta),
-    do: "#{format_ast(a, s)}..#{format_ast(b, s)}"
+    do: "#{operand(a, s, &format_ast/2, :range)}..#{operand(b, s, &format_ast/2, :range)}"
 
-  def format_ast({:range, a, b}, s), do: "#{format_expr(a, s)}..#{format_expr(b, s)}"
+  def format_ast({:range, a, b}, s),
+    do: "#{operand(a, s, &format_expr/2, :range)}..#{operand(b, s, &format_expr/2, :range)}"
 
   # Sequence operations — AST capture forms (from e(len(...)) etc.)
   # Function names in AST: :len, :append, :head, :tail, :sub_seq
@@ -341,16 +325,17 @@ defmodule TLX.Emitter.Format do
   # Set operations — AST capture form: {:op, metadata, [args...]}
   # Metadata is always a keyword list; must come before variable reference catch-all
   def format_ast({:union, meta, [a, b]}, s) when is_list(meta),
-    do: "(#{format_set(a, s, &format_ast/2)} \\union #{format_set(b, s, &format_ast/2)})"
+    do: "(#{set_operand(a, s, &format_ast/2)} \\union #{set_operand(b, s, &format_ast/2)})"
 
   def format_ast({:intersect, meta, [a, b]}, s) when is_list(meta),
-    do: "(#{format_set(a, s, &format_ast/2)} \\intersect #{format_set(b, s, &format_ast/2)})"
+    do: "(#{set_operand(a, s, &format_ast/2)} \\intersect #{set_operand(b, s, &format_ast/2)})"
 
   def format_ast({:subset, meta, [a, b]}, s) when is_list(meta),
-    do: "(#{format_set(a, s, &format_ast/2)} \\subseteq #{format_set(b, s, &format_ast/2)})"
+    do: "(#{set_operand(a, s, &format_ast/2)} \\subseteq #{set_operand(b, s, &format_ast/2)})"
 
   def format_ast({:in_set, meta, [a, b]}, s) when is_list(meta),
-    do: "#{format_ast(a, s)} #{s.member} #{format_set(b, s, &format_ast/2)}"
+    do:
+      "#{operand(a, s, &format_ast/2, :comparison)} #{s.member} #{set_operand(b, s, &format_ast/2, :comparison)}"
 
   def format_ast({:cardinality, meta, [set]}, s) when is_list(meta),
     do: "Cardinality(#{format_set(set, s, &format_ast/2)})"
@@ -366,38 +351,40 @@ defmodule TLX.Emitter.Format do
 
   # Set difference — AST form and direct call form
   def format_ast({:difference, meta, [a, b]}, s) when is_list(meta),
-    do: "(#{format_set(a, s, &format_ast/2)} \\ #{format_set(b, s, &format_ast/2)})"
+    do: "(#{set_operand(a, s, &format_ast/2)} \\ #{set_operand(b, s, &format_ast/2)})"
 
   def format_ast({:difference, a, b}, s),
-    do: "(#{format_set(a, s, &format_expr/2)} \\ #{format_set(b, s, &format_expr/2)})"
+    do: "(#{set_operand(a, s, &format_expr/2)} \\ #{set_operand(b, s, &format_expr/2)})"
 
   # Set image / set_map — {expr : var \in set}
   def format_ast({:set_map, meta, [var, set, inner]}, s) when is_list(meta),
     do:
-      "{#{format_ast(inner, s)} : #{Atom.to_string(var)} #{s.member} #{format_pick_set(set, s, &format_ast/2)}}"
+      "{#{operand(inner, s, &format_ast/2, :before_colon)} : #{Atom.to_string(var)} #{s.member} #{format_pick_set(set, s, &format_ast/2)}}"
 
   def format_ast({:set_map, var, set, inner}, s),
     do:
-      "{#{format_expr(inner, s)} : #{Atom.to_string(var)} #{s.member} #{format_pick_set(set, s, &format_expr/2)}}"
+      "{#{operand(inner, s, &format_expr/2, :before_colon)} : #{Atom.to_string(var)} #{s.member} #{format_pick_set(set, s, &format_expr/2)}}"
 
   # Power set — SUBSET s
   def format_ast({:power_set, meta, [set]}, s) when is_list(meta),
-    do: "SUBSET #{format_set(set, s, &format_ast/2)}"
+    do: "SUBSET #{set_operand(set, s, &format_ast/2, :closed)}"
 
-  def format_ast({:power_set, set}, s), do: "SUBSET #{format_set(set, s, &format_expr/2)}"
+  def format_ast({:power_set, set}, s),
+    do: "SUBSET #{set_operand(set, s, &format_expr/2, :closed)}"
 
   # Distributed union — UNION s (flatten set of sets)
   def format_ast({:distributed_union, meta, [set]}, s) when is_list(meta),
-    do: "UNION #{format_set(set, s, &format_ast/2)}"
+    do: "UNION #{set_operand(set, s, &format_ast/2, :closed)}"
 
-  def format_ast({:distributed_union, set}, s), do: "UNION #{format_set(set, s, &format_expr/2)}"
+  def format_ast({:distributed_union, set}, s),
+    do: "UNION #{set_operand(set, s, &format_expr/2, :closed)}"
 
   # Sequence concatenation — s \o t
   def format_ast({:concat, meta, [l, r]}, s) when is_list(meta),
-    do: "(#{format_ast(l, s)} \\o #{format_ast(r, s)})"
+    do: "(#{operand(l, s, &format_ast/2, :set)} \\o #{operand(r, s, &format_ast/2, :set)})"
 
   def format_ast({:seq_concat, l, r}, s),
-    do: "(#{format_expr(l, s)} \\o #{format_expr(r, s)})"
+    do: "(#{operand(l, s, &format_expr/2, :set)} \\o #{operand(r, s, &format_expr/2, :set)})"
 
   # Seq(s) — type of finite sequences over s
   def format_ast({:seq_set, meta, [set]}, s) when is_list(meta),
@@ -438,12 +425,12 @@ defmodule TLX.Emitter.Format do
 
   # Cartesian product — (a \X b)
   def format_ast({:cross, meta, [a, b]}, s) when is_list(meta),
-    do: "(#{format_set(a, s, &format_ast/2)} \\X #{format_set(b, s, &format_ast/2)})"
+    do: "(#{set_operand(a, s, &format_ast/2)} \\X #{set_operand(b, s, &format_ast/2)})"
 
   def format_ast({:cross, a, b}, s),
-    do: "(#{format_set(a, s, &format_expr/2)} \\X #{format_set(b, s, &format_expr/2)})"
+    do: "(#{set_operand(a, s, &format_expr/2)} \\X #{set_operand(b, s, &format_expr/2)})"
 
-  # Variable reference
+  # A variable from a macro
   def format_ast({name, _meta, ctx}, _s) when is_atom(name) and is_atom(ctx),
     do: Atom.to_string(name)
 
@@ -465,7 +452,86 @@ defmodule TLX.Emitter.Format do
       when is_atom(set) and convention != :elixir,
       do: Atom.to_string(set)
 
-  def format_pick_set(set, s, format), do: format_set(set, s, format)
+  def format_pick_set(set, s, format), do: set_operand(set, s, format, :before_colon)
+
+  @doc """
+  Format the value in `x = value` or `x' = value`. Without brackets, a comparison
+  there gives `x' = a = b`, which TLA+ does not accept.
+  """
+  def format_assigned(expr, s), do: operand(expr, s, &format_expr/2, :assigned)
+
+  # --- Brackets ---
+
+  defp set_operand(set, s, format, place \\ :set) do
+    text = format_set(set, s, format)
+    if brackets?(kind(set), place), do: "(#{text})", else: text
+  end
+
+  # Writes an operand. `place` says what is around it. Too many brackets do no
+  # harm, and a missing one changes the meaning.
+  defp operand(ast, s, format, place) do
+    text = format.(ast, s)
+    if brackets?(kind(ast), place), do: "(#{text})", else: text
+  end
+
+  # Only these are left without brackets, apart from what has its own.
+  defp brackets?(:closed, _place), do: false
+  defp brackets?({:arithmetic, op}, {_, :left, op}) when op in [:+, :*], do: false
+  defp brackets?(kind, {place, :left, _op}), do: brackets?(kind, place)
+  defp brackets?(:comparison, :logic), do: false
+  defp brackets?({:arithmetic, _}, place) when place in [:comparison, :range, :logic], do: false
+  defp brackets?(kind, place) when kind in [:range, :prefix] and place == :comparison, do: false
+  defp brackets?(kind, :assigned), do: kind == :comparison
+  # Before the `:` of a set, `x \\in S` would name a bound variable.
+  defp brackets?(kind, :before_colon), do: kind in [:open, :comparison]
+  # A `CASE` inside another would take the arms that follow it.
+  defp brackets?(kind, :case), do: kind == :open
+  defp brackets?(_kind, _place), do: true
+
+  @arithmetic [:+, :-, :*, :div, :rem, :**]
+  @comparison [:==, :!=, :<, :<=, :>, :>=]
+  # These reach as far to the right as they can.
+  @open [:if, :ite, :let_in, :choose, :forall, :exists, :case_of]
+
+  defp kind({:expr, ast}), do: kind(ast)
+  defp kind({:e, _meta, [ast]}), do: kind(ast)
+  defp kind({_, meta, context}) when is_list(meta) and context in [nil, Elixir], do: :closed
+  defp kind({op, _, args}) when op in @arithmetic and is_list(args), do: {:arithmetic, op}
+  defp kind({op, _, [_, _]}) when op in @comparison, do: :comparison
+  defp kind(number) when is_integer(number) and number < 0, do: {:arithmetic, :-}
+
+  defp kind(term) when is_tuple(term) and tuple_size(term) > 1 do
+    case elem(term, 0) do
+      op when op in @open -> :open
+      op when op in [:in_set, :member, :and_members] -> :comparison
+      :range -> :range
+      op when op in [:domain, :power_set, :distributed_union] -> :prefix
+      _ -> :closed
+    end
+  end
+
+  defp kind(_term), do: :closed
+
+  # One line of Elixir
+  defp elixir_source(ast) do
+    ast
+    |> Macro.prewalk(fn
+      {:expr, inner} -> inner
+      {:case_of, clauses} when is_list(clauses) -> {:case_of, [], [clauses]}
+      # Elixir would print a block of several lines, or leave out the brackets of the
+      # call. Without them, `if` takes the arguments that follow it.
+      {:if, meta, args} when is_list(args) -> {:__if__, meta, args}
+      {:do, value} -> {:__do__, value}
+      {:else, value} -> {:__else__, value}
+      other -> other
+    end)
+    |> Code.quoted_to_algebra()
+    |> Inspect.Algebra.format(:infinity)
+    |> IO.iodata_to_binary()
+    |> String.replace("__do__:", "do:")
+    |> String.replace("__else__:", "else:")
+    |> String.replace("__if__(", "if(")
+  end
 
   # Where TLA+ needs a set, a plain list means a set. Elsewhere it is a sequence.
   defp format_set(set, %{atom: :elixir} = s, format), do: format.(set, s)
@@ -530,16 +596,17 @@ defmodule TLX.Emitter.Format do
   def format_expr({:cross, _, _} = q, s), do: format_ast(q, s)
 
   def format_expr({:union, a, b}, s),
-    do: "(#{format_set(a, s, &format_expr/2)} \\union #{format_set(b, s, &format_expr/2)})"
+    do: "(#{set_operand(a, s, &format_expr/2)} \\union #{set_operand(b, s, &format_expr/2)})"
 
   def format_expr({:intersect, a, b}, s),
-    do: "(#{format_set(a, s, &format_expr/2)} \\intersect #{format_set(b, s, &format_expr/2)})"
+    do: "(#{set_operand(a, s, &format_expr/2)} \\intersect #{set_operand(b, s, &format_expr/2)})"
 
   def format_expr({:subset, a, b}, s),
-    do: "(#{format_set(a, s, &format_expr/2)} \\subseteq #{format_set(b, s, &format_expr/2)})"
+    do: "(#{set_operand(a, s, &format_expr/2)} \\subseteq #{set_operand(b, s, &format_expr/2)})"
 
   def format_expr({:in_set, a, b}, s),
-    do: "#{format_expr(a, s)} #{s.member} #{format_set(b, s, &format_expr/2)}"
+    do:
+      "#{operand(a, s, &format_expr/2, :comparison)} #{s.member} #{set_operand(b, s, &format_expr/2, :comparison)}"
 
   def format_expr({:cardinality, set}, s),
     do: "Cardinality(#{format_set(set, s, &format_expr/2)})"
@@ -564,6 +631,12 @@ defmodule TLX.Emitter.Format do
   def format_expr(false, s), do: s.false
   def format_expr(val, s) when is_atom(val), do: format_atom(val, s)
   def format_expr(list, s) when is_list(list), do: format_list(list, s, &format_expr/2)
+
+  # A quoted variable, where the rest is not quoted
+  def format_expr({name, meta, context} = ast, s)
+      when is_atom(name) and is_list(meta) and is_atom(context),
+      do: format_ast(ast, s)
+
   def format_expr(other, s), do: format_term(other, s)
 
   @doc """
