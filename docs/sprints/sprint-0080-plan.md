@@ -2,7 +2,7 @@
 
 **Target Version**: v0.5.17
 **Phase**: Tooling
-**Status**: Complete
+**Status**: Complete. Released in v0.5.17
 
 ## Goal
 
