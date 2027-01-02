@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.14] - 2027-01-02
+
 **A spec can stop compiling** when a key of a map or a `record` is also the name of a variable, a constant, an action, an invariant or a property. Rename one of them. A spec with an `atoms` list has to list its keys too.
 
 **Check again any spec that uses `domain` on a map with atom keys**, or that compares such a map with a `fn_of`. TLC could give a wrong OK. The same goes for `in_set(not x, s)`.

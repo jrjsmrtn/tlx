@@ -2,7 +2,7 @@
 
 **Target Version**: v0.5.14
 **Phase**: Model Checking Correctness
-**Status**: Finished 2027-01-02
+**Status**: Complete. Released in v0.5.14
 
 ## Goal
 
@@ -114,7 +114,7 @@ Speed is close. A spec with 174,437 states, whose messages are records in a set,
 - [x] Generated expressions include records, and TLC agrees with the simulator
 - [x] The TLC answer of every example and every existing row is unchanged
 - [x] ADR-0022 accepted
-- [ ] All pre-push gates and CI pass
+- [x] All pre-push gates and CI pass
 
 ## Risk
 
