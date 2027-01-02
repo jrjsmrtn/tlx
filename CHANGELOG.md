@@ -34,7 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Several picks in one action no longer contradict each other.
 - The generated `type_ok` includes atoms assigned inside `pick`.
 - PlusCal output includes the modules from `extends`.
-- The importer writes list and set defaults as Elixir.
+- The importer writes list and set defaults as Elixir. An initial value that is not a plain literal becomes a comment, so text in an imported file can no longer become code through a default.
 - The `Supervisor` pattern counts restarts instead of crashes. With two children down at once, its `bounded_restarts` invariant was violated.
 - `mix tlx.watch` says which dependency is missing.
 - Examples: TLC now accepts all of them, except `MutexBuggy`, which is wrong on purpose. The commands in the examples README work.

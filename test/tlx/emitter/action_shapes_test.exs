@@ -81,4 +81,20 @@ defmodule TLX.Emitter.ActionShapesTest do
     assert source =~ "variable(:d, nil)"
     assert source =~ "variable(:e, %{})"
   end
+
+  test "the importer never turns a default into code" do
+    attacks = [
+      "a); System.halt(1",
+      "<<1, a); System.halt(1)>>",
+      "{1]) ; System.halt(1)}",
+      "1\nSystem.halt(1)",
+      "\"a\#{System.halt(1)}\""
+    ]
+
+    for attack <- attacks do
+      source = Codegen.to_tlx(%{module_name: "D", variables: ["a"], init: ["a = " <> attack]})
+      {_ast, calls} = Macro.prewalk(Code.string_to_quoted!(source), [], &{&1, [&1 | &2]})
+      refute Enum.any?(calls, &match?({:., _, [{:__aliases__, _, [:System]}, _]}, &1)), source
+    end
+  end
 end
