@@ -32,6 +32,16 @@ The reference for that report would have been `TLX.Emitter.Graph`. It reads guar
 
 **Positive**: a test fails when the code leaves the spec. LiveView and Ash need no code of their own, because a test can record values by hand.
 
-**Negative**: every state of the spec has to fit in memory, so constants need small values. The check compares states and does not know which call caused a change. A wrong call that makes an allowed change passes. OTP does not show the data of a `gen_statem`, so only its state name is checked.
+**Negative**: every state of the spec has to fit in memory, so constants need small values. The check compares states and does not know which call caused a change. A wrong call that makes an allowed change passes. `:sys.install/2` does not show the data of a `gen_statem`, only the name of its state (see the amendment).
 
 **Neutral**: `explore/2` does not check invariants or properties. This does not change ADR-0004: TLC remains the model checker.
+
+## Amendment, 2027-01-02: the data of a `gen_statem`
+
+On a real application, a `gen_statem` passed this check although its code and its spec differed. It kept an approval after a rollback, in its data.
+
+1. **A function with two arguments gets the name and the data.** TLX then traces the callbacks with `:trace`, and works out each new state from what a callback returned. This needs OTP 27. A function with one argument works as before, without a trace.
+
+2. **A process of its own receives the trace**, so the mailbox of the test stays clean. Both end with the test.
+
+3. **One callback stays one action.** With the data visible, a callback that approves and activates at once is refused when the spec has two actions for it. An option to allow two would also allow a callback that skips a step. Instead, the message names both actions, and the author decides which side is wrong.

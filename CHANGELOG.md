@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.17] - 2027-01-02
+
+### Added (Sprint 80 — check the data of a `gen_statem`)
+
+- `TLX.Conformance.watch/4` takes a function with two arguments for a `gen_statem`. It gets the name of the state and the data, so a fault in the data is found too. It needs OTP 27. A function with one argument works as before.
+- When a forbidden change takes two actions of the spec, the message names them.
+
 ## [0.5.16] - 2027-01-02
 
 ### Added (Sprint 44 — check running code against its spec)

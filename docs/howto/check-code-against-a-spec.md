@@ -70,8 +70,18 @@ end
 ```
 
 The function gives the values of spec variables for a state of the process. Here the names
-differ: `status` in the code is `state` in the spec. For a `gen_statem`, the function gets
-the name of the state only, because OTP does not show the data.
+differ: `status` in the code is `state` in the spec.
+
+For a `gen_statem`, a function with two arguments gets the name of the state and the data:
+
+```elixir
+TLX.Conformance.watch(door, DoorSpec, fn name, data ->
+  %{state: name, tries: data.wrong}
+end)
+```
+
+It needs OTP 27, because TLX traces the callbacks to read the data. A function with one
+argument gets the name only, and cannot find a fault in the data.
 
 ## 3. Read the failure
 
@@ -84,12 +94,20 @@ DoorSpec does not allow step 2.
   The spec allows these changes there:
     unlock_door: state: :closed
 
+  The spec needs two actions for it:
+    unlock_door, then open_door
+  Either the code skips a step, or the two should be one action in the spec.
+
   Steps so far:
     0. state: :closed
     1. state: :locked
 ```
 
 Either the code is wrong, as here, or the spec is out of date. The check cannot know which.
+
+Sometimes the spec has two actions for what the code does in one callback, such as `approve`
+and then `activate`. The message then names both. If the callback is right, make them one
+action in the spec.
 
 ## Show as much as you can
 
@@ -135,4 +153,4 @@ TLX.Conformance.assert_allowed(watch)
 - It does not check `property`, because a test run ends.
 - One callback has to be one action of the spec. If a callback does two at once, split the
   callback, or make the spec do both in one action.
-- It does not see the state of a callback that returns `:stop` without a reply.
+- It does not see the state of a `GenServer` callback that returns `:stop` without a reply.
