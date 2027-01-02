@@ -17,10 +17,10 @@ A Spark DSL for writing TLA+/PlusCal specifications, with TLA+ emission for TLC 
 
 ## Current Development Status
 
-- **Latest Release**: v0.5.4
-- **Status**: Active — 5 examples, 619 unit + 91 integration tests, Diátaxis docs complete
-- **Completed sprints**: 1-71 + refinement (ADR-0013 round-trip track shipped)
-- **Proposed sprints**: 72 (Credo plugin), 44 (state/transition coverage tooling)
+- **Latest Release**: v0.5.5
+- **Status**: Active — 5 examples, 622 unit + 94 integration tests, Diátaxis docs complete
+- **Completed sprints**: 1-72 + refinement (ADR-0013 round-trip track shipped)
+- **Proposed sprints**: 73 (`atoms` declaration), 74 (Credo plugin), 44 (state/transition coverage tooling)
 
 ## Foundational ADRs
 
@@ -97,7 +97,6 @@ Key TLA+/PlusCal concepts mapped to DSL constructs:
 | Actions             | `action :name do ... end` with `guard` and `next`                             | Guarded transitions             |
 | Invariants `[]P`    | `invariant :name, e(...)`                                                     | Safety properties               |
 | Liveness `<>P`      | `property :name, always(eventually(...))`                                     | Temporal properties             |
-| Until `P \U Q`      | `property :name, until(p, q)` / `weak_until(p, q)`                            | Strong/weak until               |
 | Constants           | `constant :name` / `constant :name, value`                                    | Model parameters                |
 | Processes           | `process :name do set(:s); ... end`                                           | Concurrent actors               |
 | Non-determinism     | `branch`, `pick`                                                              | Branching exploration           |

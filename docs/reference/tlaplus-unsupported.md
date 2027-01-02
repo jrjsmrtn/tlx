@@ -80,13 +80,14 @@ These are TLA+ features that TLX intentionally doesn't target:
 
 ### Advanced temporal logic
 
-| Construct                   | TLA+             | Why not                                                                                                                                         |
-| --------------------------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| Temporal existential        | `\EE x : P`      | Hides a variable from the specification. Rare — used for abstraction in advanced specs.                                                         |
-| Temporal universal          | `\AA x : P`      | Dual of `\EE`. Very rare.                                                                                                                       |
-| `ENABLED A`                 | `ENABLED Action` | Tests if an action's precondition is satisfiable. Useful for liveness proofs but not common in model checking. Could be added if needed.        |
-| Stuttering explicitly       | `[A]_v`          | Generated automatically in Spec formula. Not user-facing.                                                                                       |
-| Arbitrary `[]`/`<>` nesting | `[]<>[]P`        | TLX supports `always`, `eventually`, `always(eventually(...))`, `leads_to`, `until`, `weak_until`. Deeper or unusual nesting requires raw TLA+. |
+| Construct                   | TLA+             | Why not                                                                                                                                   |
+| --------------------------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Temporal existential        | `\EE x : P`      | Hides a variable from the specification. Rare — used for abstraction in advanced specs.                                                   |
+| Temporal universal          | `\AA x : P`      | Dual of `\EE`. Very rare.                                                                                                                 |
+| `ENABLED A`                 | `ENABLED Action` | Tests if an action's precondition is satisfiable. Useful for liveness proofs but not common in model checking. Could be added if needed.  |
+| Until, weak until           | none             | TLA+ has no until operators. `until/2` and `weak_until/2` raise an error when TLA+ is emitted. Track the condition in a variable instead. |
+| Stuttering explicitly       | `[A]_v`          | Generated automatically in Spec formula. Not user-facing.                                                                                 |
+| Arbitrary `[]`/`<>` nesting | `[]<>[]P`        | TLX supports `always`, `eventually`, `always(eventually(...))`, `leads_to`. Deeper or unusual nesting requires raw TLA+.                  |
 
 ## When You Need Unsupported Features
 

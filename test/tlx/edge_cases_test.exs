@@ -27,6 +27,8 @@ defmodule TLX.EdgeCasesTest do
 
       assert output =~ "---- MODULE EmptySpec ----"
       assert output =~ "===="
+      # Nothing to specify without variables
+      refute output =~ "Spec =="
     end
 
     test "PlusCal emitter handles empty spec" do
@@ -50,8 +52,8 @@ defmodule TLX.EdgeCasesTest do
       assert output =~ "VARIABLES x"
       assert output =~ "Init =="
       assert output =~ "always_zero == x = 0"
-      # No Next or actions
-      refute output =~ "Next =="
+      # Spec refers to Next, so it must exist: with no actions nothing changes
+      assert output =~ "Next == UNCHANGED vars"
     end
 
     test "simulator handles spec with no enabled actions" do

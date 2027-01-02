@@ -32,22 +32,26 @@ defmodule TLX.PropertyTest do
       :leads_to_positive,
       leads_to(e(x == 0), e(x > 0))
     )
+  end
 
-    property(
-      :safe_until_max,
-      until(e(x < max), e(x == max))
-    )
+  defmodule UntilSpec do
+    use TLX.Spec
 
-    property(
-      :bounded_weak,
-      weak_until(e(x >= 0), e(x == max))
-    )
+    variable :x, 0
+    property :strong, until(e(x < 3), e(x == 3))
+  end
+
+  defmodule NestedWeakUntilSpec do
+    use TLX.Spec
+
+    variable :x, 0
+    property :nested, always(weak_until(e(x >= 0), e(x == 3)))
   end
 
   describe "property DSL" do
     test "properties are declared" do
       properties = Extension.get_entities(LivenessSpec, [:properties])
-      assert length(properties) == 4
+      assert length(properties) == 2
       assert hd(properties).name == :eventually_max
     end
   end
@@ -63,14 +67,16 @@ defmodule TLX.PropertyTest do
       assert output =~ "leads_to_positive == (x = 0) ~> (x > 0)"
     end
 
-    test "emits strong until" do
-      output = TLA.emit(LivenessSpec)
-      assert output =~ "safe_until_max == (x < max) \\U (x = max)"
+    test "rejects until, which TLA+ does not have" do
+      error = assert_raise ArgumentError, fn -> TLA.emit(UntilSpec) end
+      assert error.message =~ "property :strong in TLX.PropertyTest.UntilSpec uses until/2"
+      assert error.message =~ "leads_to"
     end
 
-    test "emits weak until" do
-      output = TLA.emit(LivenessSpec)
-      assert output =~ "bounded_weak == (x >= 0) \\W (x = max)"
+    test "rejects weak_until nested in another operator" do
+      error = assert_raise ArgumentError, fn -> TLA.emit(NestedWeakUntilSpec) end
+      assert error.message =~ "property :nested"
+      assert error.message =~ "uses weak_until/2"
     end
   end
 
@@ -99,8 +105,6 @@ defmodule TLX.PropertyTest do
       output = Config.emit(LivenessSpec)
       assert output =~ "PROPERTY eventually_max"
       assert output =~ "PROPERTY leads_to_positive"
-      assert output =~ "PROPERTY safe_until_max"
-      assert output =~ "PROPERTY bounded_weak"
     end
   end
 
