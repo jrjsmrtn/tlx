@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added (Sprint 73 — explicit atoms)
+
+- `atoms [:idle, :active]` lists the atoms a spec uses as values. It is optional. When present, using an unlisted atom is a compile error that suggests the closest name. Without it a misspelled atom silently becomes a new model value. See ADR-0016.
+
+### Fixed (Sprint 73)
+
+- A spec that refines one declaring its model values with `constant` now declares them too. They were mapped in `INSTANCE ... WITH` but never declared, so SANY rejected the spec. Inherited constants keep the value they are bound to.
+- The Elixir and symbols outputs keep constant values: `constant :max, 3` came back as `constant :max`.
+- The Elixir output no longer contains the generated `type_ok` invariant, which was written as invalid Elixir. Compiling the output generates it again.
+
 ### Fixed (Sprint 72 — valid TLA+ for every spec)
 
 - Atoms used only in guards, invariants, properties, initial constraints, `pick` sets, collection defaults, or inside `case_of`, `record` and `except_many` are now declared as constants. They were missing from `CONSTANTS`, so TLC rejected the spec with `Unknown operator`. Names that are not values, such as the variable bound by `forall`, are no longer collected.

@@ -13,6 +13,7 @@ defmodule TLX.Emitter.Symbols do
   """
 
   alias Spark.Dsl.Extension
+  alias TLX.Emitter.Atoms
   alias TLX.Emitter.Format
 
   @symbols Format.unicode_symbols()
@@ -30,6 +31,7 @@ defmodule TLX.Emitter.Symbols do
     [
       "defspec #{module_name} do",
       "",
+      emit_atoms(Atoms.declared(module)),
       emit_variables(variables),
       emit_constants(constants),
       emit_actions(actions, 1),
@@ -41,6 +43,9 @@ defmodule TLX.Emitter.Symbols do
     |> Enum.reject(&is_nil/1)
     |> Enum.join("\n")
   end
+
+  defp emit_atoms(nil), do: nil
+  defp emit_atoms(atoms), do: indent(1, "atoms #{inspect(atoms, limit: :infinity)}") <> "\n"
 
   defp emit_variables([]), do: nil
 
@@ -54,7 +59,10 @@ defmodule TLX.Emitter.Symbols do
   defp emit_constants([]), do: nil
 
   defp emit_constants(constants) do
-    Enum.map_join(constants, "\n", fn c -> indent(1, "constant :#{c.name}") end) <> "\n"
+    Enum.map_join(constants, "\n", fn c ->
+      value = if c.value != nil, do: ", #{inspect(c.value)}", else: ""
+      indent(1, "constant :#{c.name}#{value}")
+    end) <> "\n"
   end
 
   defp emit_actions([], _depth), do: nil

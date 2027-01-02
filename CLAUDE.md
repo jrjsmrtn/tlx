@@ -18,9 +18,9 @@ A Spark DSL for writing TLA+/PlusCal specifications, with TLA+ emission for TLC 
 ## Current Development Status
 
 - **Latest Release**: v0.5.4
-- **Status**: Active — 5 examples, 622 unit + 94 integration tests, Diátaxis docs complete
-- **Completed sprints**: 1-72 + refinement (ADR-0013 round-trip track shipped)
-- **Proposed sprints**: 73 (`atoms` declaration), 74 (Credo plugin), 44 (state/transition coverage tooling)
+- **Status**: Active — 5 examples, 637 unit + 96 integration tests, Diátaxis docs complete
+- **Completed sprints**: 1-73 + refinement (ADR-0013 round-trip track shipped)
+- **Proposed sprints**: 74 (Credo plugin), 44 (state/transition coverage tooling)
 
 ## Foundational ADRs
 
@@ -90,38 +90,39 @@ mix usage_rules.sync --yes
 
 Key TLA+/PlusCal concepts mapped to DSL constructs:
 
-| TLA+ Concept        | DSL Construct                                                                 | Nature                          |
-| ------------------- | ----------------------------------------------------------------------------- | ------------------------------- |
-| State variables     | `variable :name, type: ..., default: ...`                                     | Named mutable slots             |
-| Init predicate      | `initial do constraint(...) end`                                              | Constraint on initial values    |
-| Actions             | `action :name do ... end` with `guard` and `next`                             | Guarded transitions             |
-| Invariants `[]P`    | `invariant :name, e(...)`                                                     | Safety properties               |
-| Liveness `<>P`      | `property :name, always(eventually(...))`                                     | Temporal properties             |
-| Constants           | `constant :name` / `constant :name, value`                                    | Model parameters                |
-| Processes           | `process :name do set(:s); ... end`                                           | Concurrent actors               |
-| Non-determinism     | `branch`, `pick`                                                              | Branching exploration           |
-| Quantifiers         | `exists/forall`                                                               | Set predicates                  |
-| IF/THEN/ELSE        | `e(if cond, do: x, else: y)` or `ite/3`                                       | Conditional expressions         |
-| LET/IN              | `let_in(:var, binding, body)`                                                 | Local definitions               |
-| Set operations      | `union`, `intersect`, `difference`, `subset`, `cardinality`                   | Set algebra                     |
-| Set comprehension   | `filter(:var, :set, expr)`                                                    | `{var \in set : expr}`          |
-| Set image           | `set_map(:var, :set, expr)`                                                   | `{expr : var \in set}`          |
-| Power / distributed | `power_set(s)`, `distributed_union(s)`                                        | `SUBSET s`, `UNION s`           |
-| Tuple literal       | `tuple([a, b, c])`                                                            | `<<a, b, c>>`                   |
-| Function ctor       | `fn_of(:x, set, expr)`                                                        | `[x \in set \|-> expr]`         |
-| Function set        | `fn_set(domain, range)`                                                       | `[domain -> range]` (emit only) |
-| Cartesian product   | `cross(a, b)`                                                                 | `(a \X b)`                      |
-| Function access     | `at(f, x)`, `except(f, x, v)`                                                 | `f[x]`, `[f EXCEPT ![x]=v]`     |
-| Records             | `record(a: 1, b: 2)`                                                          | `[a \|-> 1, b \|-> 2]`          |
-| Multi-key EXCEPT    | `except_many(f, [{k1, v1}, ...])`                                             | `[f EXCEPT ![k1]=v1, ...]`      |
-| CHOOSE              | `choose(:var, :set, expr)`                                                    | Deterministic selection         |
-| CASE                | `case_of([{cond, val}, ...])` or `e(case x do ... end)`                       | Multi-way conditional           |
-| Implication         | `implies(p, q)`, `equiv(p, q)`                                                | `=>`, `<=>`                     |
-| Range set           | `range(a, b)`                                                                 | `a..b`                          |
-| DOMAIN              | `domain(f)`                                                                   | Keys of a function              |
-| Extends config      | `extends [:Sequences]`                                                        | Configurable EXTENDS modules    |
-| Sequences           | `len`, `append`, `head`, `tail`, `sub_seq`, `concat`, `seq_set`, `select_seq` | Requires `extends [:Sequences]` |
-| Refinement          | `refines Mod do mapping :var, e(...) end`                                     | Spec comparison                 |
+| TLA+ Concept        | DSL Construct                                                                 | Nature                                         |
+| ------------------- | ----------------------------------------------------------------------------- | ---------------------------------------------- |
+| State variables     | `variable :name, type: ..., default: ...`                                     | Named mutable slots                            |
+| Init predicate      | `initial do constraint(...) end`                                              | Constraint on initial values                   |
+| Actions             | `action :name do ... end` with `guard` and `next`                             | Guarded transitions                            |
+| Invariants `[]P`    | `invariant :name, e(...)`                                                     | Safety properties                              |
+| Liveness `<>P`      | `property :name, always(eventually(...))`                                     | Temporal properties                            |
+| Constants           | `constant :name` / `constant :name, value`                                    | Model parameters                               |
+| Model values        | `atoms [:idle, :active]`                                                      | Closed list of atoms used as values (optional) |
+| Processes           | `process :name do set(:s); ... end`                                           | Concurrent actors                              |
+| Non-determinism     | `branch`, `pick`                                                              | Branching exploration                          |
+| Quantifiers         | `exists/forall`                                                               | Set predicates                                 |
+| IF/THEN/ELSE        | `e(if cond, do: x, else: y)` or `ite/3`                                       | Conditional expressions                        |
+| LET/IN              | `let_in(:var, binding, body)`                                                 | Local definitions                              |
+| Set operations      | `union`, `intersect`, `difference`, `subset`, `cardinality`                   | Set algebra                                    |
+| Set comprehension   | `filter(:var, :set, expr)`                                                    | `{var \in set : expr}`                         |
+| Set image           | `set_map(:var, :set, expr)`                                                   | `{expr : var \in set}`                         |
+| Power / distributed | `power_set(s)`, `distributed_union(s)`                                        | `SUBSET s`, `UNION s`                          |
+| Tuple literal       | `tuple([a, b, c])`                                                            | `<<a, b, c>>`                                  |
+| Function ctor       | `fn_of(:x, set, expr)`                                                        | `[x \in set \|-> expr]`                        |
+| Function set        | `fn_set(domain, range)`                                                       | `[domain -> range]` (emit only)                |
+| Cartesian product   | `cross(a, b)`                                                                 | `(a \X b)`                                     |
+| Function access     | `at(f, x)`, `except(f, x, v)`                                                 | `f[x]`, `[f EXCEPT ![x]=v]`                    |
+| Records             | `record(a: 1, b: 2)`                                                          | `[a \|-> 1, b \|-> 2]`                         |
+| Multi-key EXCEPT    | `except_many(f, [{k1, v1}, ...])`                                             | `[f EXCEPT ![k1]=v1, ...]`                     |
+| CHOOSE              | `choose(:var, :set, expr)`                                                    | Deterministic selection                        |
+| CASE                | `case_of([{cond, val}, ...])` or `e(case x do ... end)`                       | Multi-way conditional                          |
+| Implication         | `implies(p, q)`, `equiv(p, q)`                                                | `=>`, `<=>`                                    |
+| Range set           | `range(a, b)`                                                                 | `a..b`                                         |
+| DOMAIN              | `domain(f)`                                                                   | Keys of a function                             |
+| Extends config      | `extends [:Sequences]`                                                        | Configurable EXTENDS modules                   |
+| Sequences           | `len`, `append`, `head`, `tail`, `sub_seq`, `concat`, `seq_set`, `select_seq` | Requires `extends [:Sequences]`                |
+| Refinement          | `refines Mod do mapping :var, e(...) end`                                     | Spec comparison                                |
 
 ## AI Collaboration Notes
 
@@ -137,6 +138,6 @@ Key TLA+/PlusCal concepts mapped to DSL constructs:
 - Text emitters delegate formatting to `TLX.Emitter.Format` with symbol tables
 - Diagram emitters (DOT, Mermaid, PlantUML, D2) share `TLX.Emitter.Graph` for state/edge extraction
 - The `{:expr, quoted}` wrapper carries Elixir AST through Spark schema validation without interpretation
-- Atom values are auto-declared as TLA+ CONSTANTS via `TLX.Emitter.Atoms`
+- Atom values are auto-declared as TLA+ CONSTANTS via `TLX.Emitter.Atoms`; an `atoms` list makes them closed, enforced by `TLX.Transformers.ClosedAtoms`
 - Refinement uses TLA+ INSTANCE/WITH with auto-generated identity mappings for abstract spec atoms
 - Spark re-raises verifier exceptions, so a crash in a TLX verifier shows up as `Exception while verifying` with a trace inside Spark. Call `Verifier.verify(Spec.spark_dsl_config())` directly to see the real one
