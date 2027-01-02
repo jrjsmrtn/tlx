@@ -2,7 +2,7 @@
 
 **Target Version**: v0.5.4
 **Phase**: Model Checking Correctness
-**Status**: Proposed
+**Status**: Complete, not yet released
 
 ## Context
 
@@ -83,19 +83,19 @@ are historical records and stay as they are.
 
 ## Acceptance Criteria
 
-- [ ] The new tests fail before the fix and pass after it
-- [ ] An undeclared target is reported in a process action, in a second process
+- [x] The new tests fail before the fix and pass after it
+- [x] An undeclared target is reported in a process action, in a second process
       after a valid one, and inside `branch` and `pick`
-- [ ] Process-local variables are accepted as targets in their own process only
-- [ ] The full suite, including `:integration`, passes with no
+- [x] Process-local variables are accepted as targets in their own process only
+- [x] The full suite, including `:integration`, passes with no
       `Exception while verifying` in its output
-- [ ] All pre-push gates and CI pass
+- [ ] All pre-push gates and CI pass (pending the push)
 
 ## Risks
 
 - Existing specs may show new messages, because process and `pick` targets were
   not checked before. The process fix surfaced none in this repository's suite.
-  The `pick` change has not been tried yet.
+  Neither did the `pick` change.
 
 ## Follow-ups
 

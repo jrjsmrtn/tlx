@@ -9,7 +9,7 @@
 
 | Sprint | Phase                      | Version | Status   | Plan                             | Retrospective                              |
 | ------ | -------------------------- | ------- | -------- | -------------------------------- | ------------------------------------------ |
-| 71     | Model Checking Correctness | v0.5.4  | Proposed | [Plan](sprint-0071-plan.md)      | —                                          |
+| 71     | Model Checking Correctness | v0.5.4  | Complete | [Plan](sprint-0071-plan.md)      | [Retro](sprint-0071-retrospective.md)      |
 | 67     | Round-Trip Polish          | v0.5.0  | Complete | [Plan](sprint-0067-plan.md)      | [Retro](sprint-0067-retrospective.md)      |
 | 66     | Round-Trip Polish          | v0.5.0  | Complete | [Plan](sprint-0066-plan.md)      | [Retro](sprint-0066-retrospective.md)      |
 | 64     | Round-Trip Polish          | v0.5.0  | Complete | [Plan](sprint-0064-plan.md)      | [Retro](sprint-0064-retrospective.md)      |

@@ -19,14 +19,23 @@ defmodule TLX.Verifiers.TransitionTargets do
     global_actions = Verifier.get_entities(dsl_state, [:actions])
 
     with :ok <- check_actions(global_actions, global_variables, module, [:actions]) do
-      processes = Verifier.get_entities(dsl_state, [:processes])
-
-      Enum.reduce_while(processes, :ok, fn process, :ok ->
-        local_vars = MapSet.new(process.variables || [], & &1.name)
-        all_vars = MapSet.union(global_variables, local_vars)
-        check_actions(process.actions || [], all_vars, module, [:processes, process.name])
-      end)
+      dsl_state
+      |> Verifier.get_entities([:processes])
+      |> check_processes(global_variables, module)
     end
+  end
+
+  # Returns the first error found, or :ok when every process is valid.
+  defp check_processes(processes, global_variables, module) do
+    Enum.find_value(processes, :ok, fn process ->
+      with :ok <- check_process(process, global_variables, module), do: nil
+    end)
+  end
+
+  defp check_process(process, global_variables, module) do
+    local_vars = MapSet.new(process.variables || [], & &1.name)
+    all_vars = MapSet.union(global_variables, local_vars)
+    check_actions(process.actions || [], all_vars, module, [:processes, process.name])
   end
 
   defp check_actions(actions, variables, module, path) do
@@ -103,7 +112,8 @@ defmodule TLX.Verifiers.TransitionTargets do
   defp find_bad_target(action, variables) do
     all_transitions =
       action.transitions ++
-        Enum.flat_map(action.branches, & &1.transitions)
+        Enum.flat_map(action.branches, & &1.transitions) ++
+        Enum.flat_map(action.with_choices, & &1.transitions)
 
     Enum.find_value(all_transitions, fn transition ->
       unless MapSet.member?(variables, transition.variable), do: transition.variable

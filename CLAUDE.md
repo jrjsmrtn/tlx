@@ -18,9 +18,9 @@ A Spark DSL for writing TLA+/PlusCal specifications, with TLA+ emission for TLC 
 ## Current Development Status
 
 - **Latest Release**: v0.5.3
-- **Status**: Active — 5 examples, 609 unit + 91 integration tests, Diátaxis docs complete
-- **Completed sprints**: 1-70 + refinement (ADR-0013 round-trip track shipped)
-- **Proposed sprints**: 44 (state/transition coverage tooling)
+- **Status**: Active — 5 examples, 619 unit + 91 integration tests, Diátaxis docs complete
+- **Completed sprints**: 1-71 + refinement (ADR-0013 round-trip track shipped)
+- **Proposed sprints**: 72 (Credo plugin), 44 (state/transition coverage tooling)
 
 ## Foundational ADRs
 
@@ -140,4 +140,4 @@ Key TLA+/PlusCal concepts mapped to DSL constructs:
 - The `{:expr, quoted}` wrapper carries Elixir AST through Spark schema validation without interpretation
 - Atom values are auto-declared as TLA+ CONSTANTS via `TLX.Emitter.Atoms`
 - Refinement uses TLA+ INSTANCE/WITH with auto-generated identity mappings for abstract spec atoms
-- Spark 2.6 emits a non-fatal `FunctionClauseError` warning during `__verify_spark_dsl__/1` for 3+ level nested entities (process > action > transition) — does not affect compilation or runtime
+- Spark re-raises verifier exceptions, so a crash in a TLX verifier shows up as `Exception while verifying` with a trace inside Spark. Call `Verifier.verify(Spec.spark_dsl_config())` directly to see the real one
