@@ -1,6 +1,6 @@
 # Sprint 44 — Check Running Code Against Its Spec
 
-**Target Version**: v0.5.16 (part 1), v0.5.17 (part 2)
+**Target Version**: v0.5.16 (part 1), not set (part 2, after Sprint 80)
 **Phase**: Tooling
 **Status**: In progress. Part 1 released in v0.5.16, part 2 is not started
 

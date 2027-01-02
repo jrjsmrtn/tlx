@@ -256,6 +256,7 @@ Sprint 16 — Proper parsers and AST-based code gen:
 
 | Sprint | Phase   | Plan                                                                            |
 | ------ | ------- | ------------------------------------------------------------------------------- |
+| 80     | Tooling | Check the data of a `gen_statem` — plan (`docs/sprints/sprint-0080-plan.md`)    |
 | 44     | Tooling | Check running code against its spec — plan (`docs/sprints/sprint-0044-plan.md`) |
 
 ### Sprint 44: Check Running Code Against Its Spec
