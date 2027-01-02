@@ -13,10 +13,16 @@ defmodule Mix.Tasks.Tlx.Watch do
   Re-compiles and re-simulates whenever a `.ex` or `.exs` file changes
   in the project. Press Ctrl-C to stop.
 
+  Needs the optional `file_system` dependency:
+
+      {:file_system, "~> 1.0", only: :dev}
+
   ## Options
 
     * `--runs` - Number of random walks per simulation (default: 100)
     * `--steps` - Maximum steps per walk (default: 100)
+    * `--constant`, `-c` and `--model-values`, `-m` - Bind constants, as in
+      `mix tlx.simulate`
     * `--include`, `-i` - Load .ex files from an additional directory (repeatable)
   """
 
@@ -24,12 +30,19 @@ defmodule Mix.Tasks.Tlx.Watch do
 
   @shortdoc "Watch files and auto-simulate a TLX.Spec module"
 
-  @switches [runs: :integer, steps: :integer, include: :keep]
-  @aliases [r: :runs, s: :steps, i: :include]
+  @switches [
+    runs: :integer,
+    steps: :integer,
+    include: :keep,
+    constant: [:string, :keep],
+    model_values: [:string, :keep]
+  ]
+  @aliases [r: :runs, s: :steps, i: :include, c: :constant, m: :model_values]
 
   @impl Mix.Task
   def run(args) do
     Mix.Task.run("compile")
+    require_file_system!(FileSystem)
 
     {opts, argv, _} = OptionParser.parse(args, switches: @switches, aliases: @aliases)
 
@@ -42,12 +55,16 @@ defmodule Mix.Tasks.Tlx.Watch do
     case argv do
       [module_string] ->
         module = Module.concat([module_string])
-        runs = opts[:runs] || 100
-        steps = opts[:steps] || 100
+
+        sim_opts = [
+          runs: opts[:runs] || 100,
+          steps: opts[:steps] || 100,
+          constants: TLX.ConstantArgs.for_simulator(opts)
+        ]
 
         Mix.shell().info("Watching for changes... (Ctrl-C to stop)")
-        simulate(module, runs, steps)
-        watch_loop(module, runs, steps)
+        simulate(module, sim_opts)
+        watch_loop(module, sim_opts)
 
       [] ->
         Mix.raise("Usage: mix tlx.watch MyApp.MySpec [--runs 100] [--steps 100]")
@@ -57,41 +74,52 @@ defmodule Mix.Tasks.Tlx.Watch do
     end
   end
 
-  defp watch_loop(module, runs, steps) do
+  @doc false
+  def require_file_system!(module) do
+    unless Code.ensure_loaded?(module) do
+      Mix.raise("""
+      mix tlx.watch needs the optional file_system dependency. Add it to mix.exs:
+
+          {:file_system, "~> 1.0", only: :dev}
+      """)
+    end
+  end
+
+  defp watch_loop(module, sim_opts) do
     {:ok, pid} = FileSystem.start_link(dirs: watch_dirs())
     FileSystem.subscribe(pid)
 
-    receive_loop(module, runs, steps)
+    receive_loop(module, sim_opts)
   end
 
-  defp receive_loop(module, runs, steps) do
+  defp receive_loop(module, sim_opts) do
     receive do
       {:file_event, _pid, {path, _events}} ->
         if watchable?(path) do
           # Drain any queued events to avoid multiple recompiles
           drain_events()
           Mix.shell().info("\n--- #{Path.basename(path)} changed ---")
-          recompile_and_simulate(module, runs, steps)
+          recompile_and_simulate(module, sim_opts)
         end
 
-        receive_loop(module, runs, steps)
+        receive_loop(module, sim_opts)
 
       {:file_event, _pid, :stop} ->
         Mix.shell().info("File watcher stopped.")
     end
   end
 
-  defp recompile_and_simulate(module, runs, steps) do
+  defp recompile_and_simulate(module, sim_opts) do
     Mix.Task.reenable("compile")
     Mix.Task.run("compile")
-    simulate(module, runs, steps)
+    simulate(module, sim_opts)
   rescue
     e ->
       Mix.shell().error("Error: #{Exception.message(e)}")
   end
 
-  defp simulate(module, runs, steps) do
-    case TLX.Simulator.simulate(module, runs: runs, steps: steps) do
+  defp simulate(module, sim_opts) do
+    case TLX.Simulator.simulate(module, sim_opts) do
       {:ok, stats} ->
         Mix.shell().info("OK — #{stats.runs} runs, #{stats.max_depth} max depth, no violations")
 

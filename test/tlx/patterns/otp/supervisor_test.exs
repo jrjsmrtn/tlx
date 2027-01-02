@@ -76,12 +76,18 @@ defmodule TLX.Patterns.OTP.SupervisorTest do
       assert {:expr, _} = crash_db.guard
     end
 
-    test "crash action transitions child to :crashed and increments restart_count" do
+    test "a crash does not count as a restart" do
       actions = Extension.get_entities(OneForOne, [:actions])
       crash_db = Enum.find(actions, &(&1.name == :crash_db))
       transition_vars = Enum.map(crash_db.transitions, & &1.variable)
-      assert :db_status in transition_vars
-      assert :restart_count in transition_vars
+      assert transition_vars == [:db_status]
+    end
+  end
+
+  # Two children can be down at once, so counting crashes broke the bound.
+  test "bounded_restarts holds for every strategy" do
+    for spec <- [OneForOne, OneForAll, RestForOne] do
+      assert {:ok, _} = TLX.Simulator.simulate(spec, runs: 500, steps: 40, seed: 5)
     end
   end
 

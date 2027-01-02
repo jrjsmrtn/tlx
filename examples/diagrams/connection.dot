@@ -6,7 +6,7 @@ digraph ConnectionSpec {
   disconnected [shape=doublecircle]
   error [shape=circle]
   disconnected -> connecting [label="connect"]
-  connecting -> connected [label="connected"]
+  connecting -> connected [label="establish"]
   connecting -> error [label="timeout"]
   connected -> disconnected [label="disconnect"]
   error -> disconnected [label="recover"]

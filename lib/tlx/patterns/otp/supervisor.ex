@@ -130,13 +130,11 @@ defmodule TLX.Patterns.OTP.Supervisor do
       action_name = :"crash_#{child}"
       var_name = status_var(child)
       var = Macro.var(var_name, nil)
-      rc = Macro.var(:restart_count, nil)
 
       quote do
         action unquote(action_name) do
           guard(e(unquote(var) == :running))
           next(unquote(var_name), :crashed)
-          next(:restart_count, e(unquote(rc) + 1))
         end
       end
     end)
@@ -158,6 +156,7 @@ defmodule TLX.Patterns.OTP.Supervisor do
       action unquote(action_name) do
         guard(e(unquote(var) == :crashed and unquote(rc) < unquote(max_restarts)))
         next(unquote(var_name), :running)
+        next(:restart_count, e(unquote(rc) + 1))
       end
     end
   end
@@ -182,6 +181,7 @@ defmodule TLX.Patterns.OTP.Supervisor do
       action unquote(action_name) do
         guard(e(unquote(var) == :crashed and unquote(rc) < unquote(max_restarts)))
         unquote_splicing(next_asts)
+        next(:restart_count, e(unquote(rc) + 1))
       end
     end
   end
@@ -209,6 +209,7 @@ defmodule TLX.Patterns.OTP.Supervisor do
       action unquote(action_name) do
         guard(e(unquote(var) == :crashed and unquote(rc) < unquote(max_restarts)))
         unquote_splicing(next_asts)
+        next(:restart_count, e(unquote(rc) + 1))
       end
     end
   end

@@ -224,5 +224,37 @@ defmodule TLX.Patterns.OTP.StateMachineTest do
         )
       end
     end
+
+    test "raises when an event has the name of a state" do
+      assert_raise CompileError, ~r/:b is both an event and a state/, fn ->
+        Code.compile_quoted(
+          quote do
+            defmodule NameClash do
+              use TLX.Patterns.OTP.StateMachine,
+                states: [:a, :b],
+                initial: :a,
+                events: [b: [from: :a, to: :b]]
+            end
+          end
+        )
+      end
+    end
+  end
+
+  defmodule FairMachine do
+    use TLX.Patterns.OTP.StateMachine,
+      states: [:a, :b, :c],
+      initial: :a,
+      events: [
+        go: [from: :a, to: :b, fairness: :weak],
+        back: [from: :b, to: :a],
+        back: [from: :c, to: :a, fairness: :strong],
+        jump: [from: :b, to: :c]
+      ]
+  end
+
+  test "fairness of an event becomes the fairness of its action" do
+    actions = Extension.get_entities(FairMachine, [:actions])
+    assert Map.new(actions, &{&1.name, &1.fairness}) == %{go: :weak, back: :strong, jump: nil}
   end
 end

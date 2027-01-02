@@ -22,11 +22,18 @@ defmodule Examples.RaftLeader do
   ensures the voter is in a strictly older term, and granting
   the vote atomically updates the voter's term (preventing
   double-voting in the same term).
+
+  Terms grow without end, so `max_term` bounds them to keep the state space
+  finite. When every node reaches the bound no election can start, which TLC
+  reports as a deadlock: run `mix tlx.check` with `--no-deadlock`.
   """
 
   use TLX.Spec
 
   atoms [:follower, :candidate, :leader]
+
+  # No election starts beyond this term
+  constant :max_term, 2
 
   # Node roles: :follower, :candidate, :leader
   variable :role1, :follower
@@ -46,7 +53,7 @@ defmodule Examples.RaftLeader do
   # --- Node 1 ---
 
   action :n1_start_election do
-    await(e(role1 == :follower or role1 == :candidate))
+    await(e(term1 < max_term and (role1 == :follower or role1 == :candidate)))
     next(role1: :candidate, term1: e(term1 + 1), voted1: 1)
   end
 
@@ -74,7 +81,7 @@ defmodule Examples.RaftLeader do
   # --- Node 2 ---
 
   action :n2_start_election do
-    await(e(role2 == :follower or role2 == :candidate))
+    await(e(term2 < max_term and (role2 == :follower or role2 == :candidate)))
     next(role2: :candidate, term2: e(term2 + 1), voted2: 2)
   end
 
@@ -102,7 +109,7 @@ defmodule Examples.RaftLeader do
   # --- Node 3 ---
 
   action :n3_start_election do
-    await(e(role3 == :follower or role3 == :candidate))
+    await(e(term3 < max_term and (role3 == :follower or role3 == :candidate)))
     next(role3: :candidate, term3: e(term3 + 1), voted3: 3)
   end
 

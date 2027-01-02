@@ -7,7 +7,7 @@ TLX is a Spark DSL for writing TLA+/PlusCal specifications in Elixir with TLC mo
 - Specs are defined with `defspec Name do ... end` after `import TLX`
 - `extends [:Sequences]` adds extra TLA+ modules (Integers + FiniteSets always included)
 - Use `e(expr)` to capture Elixir expressions as TLA+ AST
-- Variables: `variable :name, default_value`
+- Variables: `variable :name, default_value` (empty list: `variable :name, default: []`, because `variable :name, []` sets no default)
 - Constants: `constant :name` (uninterpreted model value, e.g. node names) or
   `constant :name, value` to bind a scalar. Use the scalar form whenever the
   spec compares against the constant or does arithmetic on it — TLC can neither
@@ -19,7 +19,7 @@ TLX is a Spark DSL for writing TLA+/PlusCal specifications in Elixir with TLC mo
   The opt-in Credo check `TLX.Credo.Check.ExplicitAtoms` reports specs without it
 - Actions: `action :name do guard(...); next :var, value end`
 - Branches: `branch :name do ... end` inside actions for non-deterministic choice
-- Pick: `pick :var, :set do ... end` for non-deterministic selection from sets
+- Pick: `pick :var, :set do ... end` for non-deterministic selection. The set is a name, a list or a set expression. Do not combine with `branch` in one action
 - Invariants: `invariant :name, e(boolean_expression)`
 - Properties: `property :name, always(eventually(e(...)))`
 - Refinement: `refines AbstractSpec do mapping :var, e(expr) end`
@@ -86,7 +86,7 @@ All extraction tasks accept `--output file.ex` and `--format pattern|codegen`.
 
 - `mix tlx.emit MySpec --format tla|pluscal-c|pluscal-p|elixir|dot|mermaid|plantuml|d2|symbols` — emit specification or diagram
 - `mix tlx.check MySpec` — emit PlusCal, translate, run TLC
-- `mix tlx.simulate MySpec --runs 100` — Elixir random walk simulation
+- `mix tlx.simulate MySpec --runs 100` — Elixir random walk simulation (refuses processes and `initial`; bind constants with `--constant max=3`)
 - `mix tlx.import spec.tla --format tla|pluscal` — import TLA+/PlusCal to TLX DSL
 - `mix tlx.list` — discover spec modules in the project
 - `mix tlx.watch MySpec` — auto-simulate on file changes

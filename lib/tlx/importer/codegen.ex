@@ -384,7 +384,7 @@ defmodule TLX.Importer.Codegen do
         _ ->
           fields
           |> Enum.map_join("\n", fn {name, default} ->
-            "  variable :#{name}, #{inspect(default)}"
+            "  variable :#{name}#{term_argument(default)}"
           end)
       end
 
@@ -469,7 +469,7 @@ defmodule TLX.Importer.Codegen do
   defp emit_variables(vars, defaults) do
     Enum.map_join(vars, "\n", fn var ->
       default = Map.get(defaults, var)
-      default_str = if default, do: ", #{format_default(default)}", else: ""
+      default_str = if default, do: default_argument(default), else: ""
       "  variable :#{var}#{default_str}"
     end) <> "\n"
   end
@@ -494,7 +494,7 @@ defmodule TLX.Importer.Codegen do
     vars =
       (proc[:variables] || [])
       |> Enum.map_join("\n", fn v ->
-        default = if v[:default], do: ", #{format_default(v[:default])}", else: ""
+        default = if v[:default], do: default_argument(v[:default]), else: ""
         "    variable :#{v[:name]}#{default}"
       end)
 
@@ -659,11 +659,62 @@ defmodule TLX.Importer.Codegen do
     |> Map.new()
   end
 
-  defp format_default(val) when val in ["TRUE", "true"], do: "true"
-  defp format_default(val) when val in ["FALSE", "false"], do: "false"
+  # Builds a term and prints it, so that text from the imported file never
+  # becomes code. A value that is not a plain literal is left to the author.
+  defp default_argument(text) do
+    case parse_default(String.trim(text)) do
+      {:ok, term} -> term_argument(term)
+      :error -> " # initial value not imported: #{inspect(text, printable_limit: :infinity)}"
+    end
+  end
 
-  defp format_default(val) do
-    if Regex.match?(~r/^\d+$/, val), do: val, else: ":#{val}"
+  # As a second argument, Elixir takes [] for an empty list of options.
+  defp term_argument([]), do: ", default: []"
+  defp term_argument(term), do: ", #{inspect(term, limit: :infinity)}"
+
+  # Written as a function, because compiled patterns cannot be module attributes
+  defp default_literals do
+    [
+      {~r/\A(-?\d+)\z/, :integer},
+      # Atoms are bare names in TLA+ and strings in PlusCal.
+      {~r/\A"(\w+)"\z/, :atom},
+      {~r/\A([A-Za-z_]\w*)\z/, :atom},
+      {~r/\A<<(.*)>>\z/s, :list},
+      {~r/\A\{(.*)\}\z/s, :set}
+    ]
+  end
+
+  defp parse_default(text) when text in ["TRUE", "true"], do: {:ok, true}
+  defp parse_default(text) when text in ["FALSE", "false"], do: {:ok, false}
+  defp parse_default("nil"), do: {:ok, nil}
+
+  # The empty function, as TLX emits it
+  defp parse_default("[x \\in {} |-> 0]"), do: {:ok, %{}}
+
+  defp parse_default(text) do
+    Enum.find_value(default_literals(), :error, fn {pattern, kind} ->
+      with [_ | groups] <- Regex.run(pattern, text), do: build_default(kind, List.last(groups))
+    end)
+  end
+
+  defp build_default(:integer, text), do: {:ok, String.to_integer(text)}
+  defp build_default(:atom, text), do: {:ok, String.to_atom(text)}
+  defp build_default(:list, inner), do: parse_elements(inner)
+
+  defp build_default(:set, inner) do
+    with {:ok, list} <- parse_elements(inner), do: {:ok, MapSet.new(list)}
+  end
+
+  # An element that holds a comma, such as a nested list, does not parse.
+  defp parse_elements(inner) do
+    case String.trim(inner) do
+      "" ->
+        {:ok, []}
+
+      inner ->
+        parsed = inner |> String.split(",") |> Enum.map(&parse_default(String.trim(&1)))
+        if :error in parsed, do: :error, else: {:ok, Enum.map(parsed, &elem(&1, 1))}
+    end
   end
 
   defp simple_literal?(expr), do: Regex.match?(~r/^(\d+|true|false|:[a-z_]+)$/, expr)

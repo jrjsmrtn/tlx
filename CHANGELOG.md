@@ -7,6 +7,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.8] - 2027-01-02
+
+**The simulator may now report a violation, or stop with an error, for a spec it used to call OK.** It ignored `branch`, `pick`, processes, `initial` and constant values, so its OK could be wrong. Run `mix tlx.simulate` again on specs that use them.
+
+### Changed (Sprint 75 — wrong results)
+
+- The simulator stops with an error for a spec it cannot run: one with processes, `initial` constraints, a variable with no initial value, or an expression it does not know.
+- `nil` is a model value, declared when a spec uses it. It does not need listing in `atoms`. See ADR-0017.
+- An action with both `branch` and `pick` is an error. One of the two was silently dropped.
+- A variable with no initial value gives a compile-time warning. This includes `variable :queue, []`, which Elixir reads as an empty list of options: write `default: []`.
+- The `StateMachine` pattern rejects an event with the name of a state, which TLA+ does not allow.
+
+### Added (Sprint 75)
+
+- The simulator runs `branch` and `pick`.
+- `mix tlx.simulate` and `mix tlx.watch` accept `--constant` and `--model-values`, as `mix tlx.check` does.
+- Events of the `StateMachine` pattern accept `fairness: :weak` or `:strong`.
+- `TLX.TLC.check/3` accepts `:tmp_dir`, needed to run TLC several times at once.
+
+### Fixed (Sprint 75)
+
+- The simulator uses the value of `constant :max, 3`.
+- `variable :v, nil` is written to `Init`. TLC could not start without it.
+- `pick`, `forall` and the other binders accept a list, `set_of`, `range` or any set expression. They were written as Elixir terms in TLA+ and PlusCal.
+- A list assigned with `next` is written as a TLA+ sequence.
+- A `next` beside `branch` or `pick` is kept. It was dropped, and its variable marked `UNCHANGED`.
+- Several picks in one action no longer contradict each other.
+- The generated `type_ok` includes atoms assigned inside `pick`.
+- PlusCal output includes the modules from `extends`.
+- The importer writes list and set defaults as Elixir. An initial value that is not a plain literal becomes a comment, so text in an imported file can no longer become code through a default.
+- The `Supervisor` pattern counts restarts instead of crashes. With two children down at once, its `bounded_restarts` invariant was violated.
+- `mix tlx.watch` says which dependency is missing.
+- Examples: TLC now accepts all of them, except `MutexBuggy`, which is wrong on purpose. The commands in the examples README work.
+
 ## [0.5.7] - 2027-01-02
 
 Adds an opt-in Credo check that recommends the `atoms` declaration. Nothing changes for projects that do not enable it.

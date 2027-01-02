@@ -16,13 +16,14 @@ defmodule TLX.Emitter.Atoms do
   # Constructs that bind a name over a set: {op, name, set, body}
   @binders [:forall, :exists, :choose, :filter, :set_map, :fn_of, :seq_select, :select_seq]
 
-  @not_values [nil, true, false, :otherwise]
+  @not_values [true, false, :otherwise]
 
   @doc """
   Returns the sorted atoms to declare as model values: those the spec uses, those
   it lists in `atoms`, and those of the specs it refines.
 
-  Excludes `true`, `false`, `nil`, and atoms that name a constant or variable.
+  Excludes `true`, `false`, and atoms that name a constant or variable. Includes
+  `nil`, which is a model value too (ADR-0017).
   """
   def collect(module) do
     names = constant_names(module) ++ variable_names(module)
@@ -57,7 +58,8 @@ defmodule TLX.Emitter.Atoms do
         Enum.map(Extension.get_entities(spec, [:properties]), & &1.expr) ++
         Enum.flat_map(refinements(spec), fn ref -> Enum.map(ref.mappings, & &1.expr) end)
 
-    defaults = Enum.flat_map(all_variables(spec), &default_atoms(&1.default))
+    defaults =
+      for(v <- all_variables(spec), v.has_default?, atom <- default_atoms(v.default), do: atom)
 
     (defaults ++ Enum.flat_map(expressions, &atoms(&1, names)))
     |> Enum.reject(&MapSet.member?(names, &1))
@@ -115,13 +117,19 @@ defmodule TLX.Emitter.Atoms do
   defp refinements(spec), do: Extension.get_entities(spec, [:refinements])
 
   defp action_expressions(action) do
-    [action.guard] ++
+    guard_expression(action) ++
       transition_expressions(action.transitions) ++
-      Enum.flat_map(action.branches, &[&1.guard | transition_expressions(&1.transitions)]) ++
+      Enum.flat_map(
+        action.branches,
+        &(guard_expression(&1) ++ transition_expressions(&1.transitions))
+      ) ++
       Enum.flat_map(action.with_choices, fn choice ->
         pick_body(choice) ++ set_expression(choice.set)
       end)
   end
+
+  defp guard_expression(%{guard: nil}), do: []
+  defp guard_expression(%{guard: guard}), do: [guard]
 
   # The picked name is bound in the body, so wrap each expression in a binder.
   defp pick_body(choice) do

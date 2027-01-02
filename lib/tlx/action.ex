@@ -14,4 +14,14 @@ defmodule TLX.Action do
     branches: [],
     with_choices: []
   ]
+
+  @doc false
+  # No emitter has a meaning for both in one action, and each would drop one.
+  def reject_branch_with_pick!(%__MODULE__{branches: [_ | _], with_choices: [_ | _]} = action) do
+    raise ArgumentError,
+          "action #{inspect(action.name)} uses both `branch` and `pick`. " <>
+            "Split it into one action for each."
+  end
+
+  def reject_branch_with_pick!(action), do: action
 end

@@ -46,7 +46,7 @@ defmodule TLX.Emitter.PlusCalCTest do
   defmodule MutexSpec do
     use TLX.Spec
 
-    variable(:flag, [])
+    variable(:flag, default: [])
 
     constant(:procs)
 

@@ -26,7 +26,7 @@ defmodule TLX.Dsl do
   @variable %Spark.Dsl.Entity{
     name: :variable,
     target: TLX.Variable,
-    args: [:name, {:optional, :default}],
+    args: [:name, {:optional, :value, TLX.Variable.not_given()}],
     identifier: :name,
     schema: [
       name: [
@@ -41,8 +41,13 @@ defmodule TLX.Dsl do
       default: [
         type: :any,
         doc: "Initial value of the variable."
+      ],
+      value: [
+        type: :any,
+        doc: "The initial value, when given as the second argument. Same as `default`."
       ]
     ],
+    transform: {TLX.Variable, :set_default, []},
     describe: "Declare a state variable."
   }
 
@@ -365,7 +370,11 @@ defmodule TLX.Dsl do
       @refinements
     ],
     transformers: [TLX.Transformers.ClosedAtoms, TLX.Transformers.TypeOK],
-    verifiers: [TLX.Verifiers.TransitionTargets, TLX.Verifiers.EmptyAction]
+    verifiers: [
+      TLX.Verifiers.TransitionTargets,
+      TLX.Verifiers.EmptyAction,
+      TLX.Verifiers.InitialValue
+    ]
 
   @doc false
   def merge_await(%{await: nil} = action), do: {:ok, action}

@@ -8,6 +8,7 @@ defmodule TLX.Emitter.PlusCalP do
   """
 
   alias Spark.Dsl.Extension
+  alias TLX.Action
   alias TLX.Emitter.Format
 
   @symbols Format.pluscal_symbols()
@@ -26,7 +27,7 @@ defmodule TLX.Emitter.PlusCalP do
 
     [
       emit_header(module_name),
-      emit_extends(constants),
+      emit_extends(module, constants),
       emit_algorithm(module_name, variables, actions, processes),
       "\\* BEGIN TRANSLATION",
       "\\* END TRANSLATION\n",
@@ -47,11 +48,14 @@ defmodule TLX.Emitter.PlusCalP do
     "#{dashes} MODULE #{name} #{dashes}"
   end
 
-  defp emit_extends([]), do: "EXTENDS Integers, FiniteSets\n"
+  defp emit_extends(module, constants) do
+    extra = Extension.get_opt(module, [:spec_config], :extends, [], []) || []
+    modules = Enum.map_join([:Integers, :FiniteSets] ++ extra, ", ", &Atom.to_string/1)
 
-  defp emit_extends(constants) do
-    names = Enum.map_join(constants, ", ", &Atom.to_string(&1.name))
-    "EXTENDS Integers, FiniteSets\n\nCONSTANTS #{names}\n"
+    case Enum.map_join(constants, ", ", &Atom.to_string(&1.name)) do
+      "" -> "EXTENDS #{modules}\n"
+      names -> "EXTENDS #{modules}\n\nCONSTANTS #{names}\n"
+    end
   end
 
   defp emit_algorithm(name, variables, actions, processes) do
@@ -86,13 +90,12 @@ defmodule TLX.Emitter.PlusCalP do
     ]
   end
 
-  defp format_set(atom) when is_atom(atom), do: Atom.to_string(atom)
-  defp format_set(other), do: inspect(other)
+  defp format_set(set), do: Format.format_pick_set(set, @symbols)
 
   defp emit_p_variables(variables) do
     decls =
       Enum.map_join(variables, ",\n", fn var ->
-        default = if var.default != nil, do: " = #{format_value(var.default)}", else: ""
+        default = if var.has_default?, do: " = #{format_value(var.default)}", else: ""
         "    #{Atom.to_string(var.name)}#{default}"
       end)
 
@@ -123,6 +126,8 @@ defmodule TLX.Emitter.PlusCalP do
   defp emit_p_action(action) do
     label = "    #{Atom.to_string(action.name)}:"
 
+    Action.reject_branch_with_pick!(action)
+
     cond do
       action.branches != [] -> emit_p_branched(action, label)
       action.with_choices != [] -> emit_p_with(action, label)
@@ -132,7 +137,7 @@ defmodule TLX.Emitter.PlusCalP do
 
   defp emit_p_simple(action, label) do
     await =
-      if action.guard, do: "\n        await #{format_ast(unwrap_expr(action.guard))};", else: ""
+      if action.guard, do: "\n        await #{format_expr(action.guard)};", else: ""
 
     assignments = format_p_assignments(action.transitions)
     "#{label}#{await}\n#{assignments}"
@@ -140,7 +145,7 @@ defmodule TLX.Emitter.PlusCalP do
 
   defp emit_p_branched(action, label) do
     await =
-      if action.guard, do: "\n        await #{format_ast(unwrap_expr(action.guard))};", else: ""
+      if action.guard, do: "\n        await #{format_expr(action.guard)};", else: ""
 
     branches =
       action.branches
@@ -150,11 +155,11 @@ defmodule TLX.Emitter.PlusCalP do
 
         branch_await =
           if branch.guard,
-            do: "\n            await #{format_ast(unwrap_expr(branch.guard))};",
+            do: "\n            await #{format_expr(branch.guard)};",
             else: ""
 
         assignments =
-          Enum.map_join(branch.transitions, "\n", fn t ->
+          Enum.map_join(action.transitions ++ branch.transitions, "\n", fn t ->
             "            #{Atom.to_string(t.variable)} := #{format_expr(t.expr)};"
           end)
 
@@ -166,22 +171,21 @@ defmodule TLX.Emitter.PlusCalP do
 
   defp emit_p_with(action, label) do
     await =
-      if action.guard, do: "\n        await #{format_ast(unwrap_expr(action.guard))};", else: ""
+      if action.guard, do: "\n        await #{format_expr(action.guard)};", else: ""
 
-    with_blocks =
-      Enum.map_join(action.with_choices, "\n", fn wc ->
-        var = Atom.to_string(wc.variable)
-        set = format_set_ref(wc.set)
-        assignments = format_p_assignments(wc.transitions)
-        "        with #{var} \\in #{set} do\n#{assignments}\n        end with;"
+    # One block for all the sets, as in the TLA+ emitter.
+    sets =
+      Enum.map_join(action.with_choices, ", ", fn wc ->
+        "#{Atom.to_string(wc.variable)} \\in #{format_set(wc.set)}"
       end)
 
-    "#{label}#{await}\n#{with_blocks}"
-  end
+    assignments =
+      format_p_assignments(
+        action.transitions ++ Enum.flat_map(action.with_choices, & &1.transitions)
+      )
 
-  defp format_set_ref(set) when is_atom(set), do: Atom.to_string(set)
-  defp format_set_ref({:expr, ast}), do: format_ast(ast)
-  defp format_set_ref(other), do: inspect(other)
+    "#{label}#{await}\n        with #{sets} do\n#{assignments}\n        end with;"
+  end
 
   defp format_p_assignments(transitions) do
     Enum.map_join(transitions, "\n", fn t ->
@@ -199,8 +203,6 @@ defmodule TLX.Emitter.PlusCalP do
 
   defp emit_footer, do: "===="
 
-  defp unwrap_expr(expr), do: Format.unwrap_expr(expr)
   defp format_expr(expr), do: Format.format_expr(expr, @symbols)
-  defp format_ast(ast), do: Format.format_ast(ast, @symbols)
   defp format_value(val), do: Format.format_value(val, @symbols)
 end

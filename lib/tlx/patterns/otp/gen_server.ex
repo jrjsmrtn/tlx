@@ -137,7 +137,7 @@ defmodule TLX.Patterns.OTP.GenServer do
   defp gen_variables(fields) do
     Enum.map(fields, fn {name, default} ->
       quote do
-        variable(unquote(name), unquote(default))
+        variable(unquote(name), default: unquote(Macro.escape(default)))
       end
     end)
   end

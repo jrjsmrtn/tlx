@@ -37,9 +37,8 @@ defmodule Examples.ProducerConsumerTest do
 
   describe "producer-consumer simulation" do
     test "invariants hold under random walks" do
-      # Simulator doesn't resolve constants, so we use a spec with a literal bound
       assert {:ok, stats} =
-               Simulator.simulate(Examples.ProducerConsumerLiteral,
+               Simulator.simulate(Examples.ProducerConsumer,
                  runs: 500,
                  steps: 100,
                  seed: 42
@@ -48,32 +47,4 @@ defmodule Examples.ProducerConsumerTest do
       assert stats.runs == 500
     end
   end
-end
-
-defmodule Examples.ProducerConsumerLiteral do
-  @moduledoc false
-  # Version with literal bound for simulator (no constants)
-  use TLX.Spec
-
-  variable :buf_size, 0
-  variable :produced, 0
-  variable :consumed, 0
-
-  action :produce do
-    guard e(buf_size < 3)
-    next :buf_size, e(buf_size + 1)
-    next :produced, e(produced + 1)
-  end
-
-  action :consume do
-    guard e(buf_size > 0)
-    next :buf_size, e(buf_size - 1)
-    next :consumed, e(consumed + 1)
-  end
-
-  invariant :buffer_bounded,
-            e(buf_size >= 0 and buf_size <= 3)
-
-  invariant :consumption_valid,
-            e(consumed <= produced)
 end

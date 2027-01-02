@@ -9,7 +9,7 @@ defmodule TLX.ProcessTest do
   defmodule MutualExclusion do
     use TLX.Spec
 
-    variable(:flag, [])
+    variable(:flag, default: [])
 
     constant(:procs)
 
