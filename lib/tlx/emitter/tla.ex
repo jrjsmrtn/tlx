@@ -10,6 +10,7 @@ defmodule TLX.Emitter.TLA do
   alias TLX.Action
   alias TLX.Emitter.Atoms
   alias TLX.Emitter.Format
+  alias TLX.Emitter.Temporal
   alias TLX.Processes
 
   @symbols Format.tla_symbols()
@@ -36,7 +37,6 @@ defmodule TLX.Emitter.TLA do
     var_names = Enum.map(all_variables, & &1.name)
 
     module_name = module_name(module)
-    Enum.each(properties, &reject_until!(&1, module))
 
     [
       emit_header(module_name),
@@ -51,7 +51,7 @@ defmodule TLX.Emitter.TLA do
       emit_spec(actions, processes, var_names),
       emit_refinements(refinements),
       emit_invariants(invariants),
-      emit_properties(properties),
+      emit_properties(properties, module),
       emit_footer()
     ]
     |> Enum.reject(&is_nil/1)
@@ -335,49 +335,17 @@ defmodule TLX.Emitter.TLA do
     end) <> "\n"
   end
 
-  defp emit_properties([]), do: nil
+  defp emit_properties([], _module), do: nil
 
-  defp emit_properties(properties) do
-    Enum.map_join(properties, "\n", fn prop ->
-      "#{Atom.to_string(prop.name)} == #{format_temporal(prop.expr)}"
-    end) <> "\n"
-  end
+  defp emit_properties(properties, module),
+    do: Enum.map_join(properties, "\n", &Temporal.definition(&1, module)) <> "\n"
 
   defp emit_footer do
     "===="
   end
 
-  # TLA+ has no until operators, so SANY and TLC reject the whole module.
-  defp reject_until!(property, module) do
-    if operator = find_until(property.expr) do
-      raise ArgumentError,
-            "property #{inspect(property.name)} in #{inspect(module)} uses #{operator}/2, " <>
-              "which cannot be written in TLA+: the language has no until operator. " <>
-              "Use leads_to/2 or an invariant, or track the condition in a variable " <>
-              "and check that."
-    end
-  end
-
-  defp find_until(term) when is_tuple(term) and elem(term, 0) in [:until, :weak_until],
-    do: elem(term, 0)
-
-  defp find_until(term) when is_tuple(term), do: term |> Tuple.to_list() |> find_until()
-  defp find_until(term) when is_list(term), do: Enum.find_value(term, &find_until/1)
-  defp find_until(_term), do: nil
-
-  # Temporal formula formatting
-  defp format_temporal({:always, inner}), do: "[](#{format_temporal(inner)})"
-  defp format_temporal({:eventually, inner}), do: "<>(#{format_temporal(inner)})"
-
-  defp format_temporal({:leads_to, p, q}),
-    do: "(#{format_temporal(p)}) ~> (#{format_temporal(q)})"
-
-  defp format_temporal({:expr, ast}), do: format_ast(ast)
-  defp format_temporal(other), do: format_expr(other)
-
   defp format_guard(guard), do: "    /\\ #{format_expr(guard)}"
 
   defp format_expr(expr), do: Format.format_expr(expr, @symbols)
-  defp format_ast(ast), do: Format.format_ast(ast, @symbols)
   defp format_value(val), do: Format.format_value(val, @symbols)
 end

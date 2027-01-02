@@ -7,7 +7,7 @@ defmodule TLX.Emitter.Config do
   """
 
   alias Spark.Dsl.Extension
-  alias TLX.Emitter.Atoms
+  alias TLX.Emitter.{Atoms, PlusCal}
 
   @doc """
   Generate a `.cfg` string for TLC from a compiled spec module.
@@ -18,6 +18,8 @@ defmodule TLX.Emitter.Config do
     * `:constant_values` — map of constant name to a scalar
       (e.g., `%{quorum: 2}`), emitted as `CONSTANT quorum = 2`. Overrides a
       value declared on the `constant` entity itself.
+    * `:format` — `:pluscal` for a file that goes with PlusCal output, which
+      leaves out some properties. See `TLX.Emitter.PlusCal.left_out/1`.
   """
   def emit(module, opts \\ []) do
     constants =
@@ -26,6 +28,7 @@ defmodule TLX.Emitter.Config do
     invariants = Extension.get_entities(module, [:invariants])
     properties = Extension.get_entities(module, [:properties])
     refinements = Extension.get_entities(module, [:refinements])
+    {properties, refinements} = written(module, properties, refinements, opts[:format])
     model_values = opts[:model_values] || %{}
     constant_values = opts[:constant_values] || %{}
     atom_values = Atoms.collect(module)
@@ -41,6 +44,13 @@ defmodule TLX.Emitter.Config do
     |> Enum.reject(&is_nil/1)
     |> Enum.join("\n")
   end
+
+  defp written(module, properties, _refinements, :pluscal) do
+    left_out = PlusCal.left_out(module).properties
+    {Enum.reject(properties, &(&1.name in left_out)), []}
+  end
+
+  defp written(_module, properties, refinements, _format), do: {properties, refinements}
 
   defp emit_specification do
     "SPECIFICATION Spec\n"

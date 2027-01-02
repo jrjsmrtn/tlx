@@ -72,7 +72,7 @@ defmodule TLX.Importer.UntrustedInputTest do
 
   # Only these calls may appear outside `e(...)`. What is inside is quoted.
   @dsl ~w(import defspec variable constant action await next invariant property
-          process set branch guard always eventually leads_to do e)a
+          process set branch guard pick initial constraint always eventually leads_to do e)a
 
   defp assert_inert(source) do
     ast = Code.string_to_quoted!(source)
@@ -137,6 +137,71 @@ defmodule TLX.Importer.UntrustedInputTest do
       assert source =~ "branch"
       assert_inert(source)
     end
+  end
+
+  test "PlusCal: crafted macros, choices, processes and initial sets stay inert" do
+    for attack <- @attacks, syntax <- [:c, :p] do
+      text = crafted_algorithm(attack, syntax)
+      source = import_with(PlusCalParser, text)
+      assert source =~ "action"
+      assert_inert(source)
+    end
+  end
+
+  defp crafted_algorithm(attack, :c) do
+    """
+    ---- MODULE M ----
+    (* --algorithm M {
+    variables
+        x \\in #{attack};
+
+    macro go() {
+        await #{attack};
+        with (v \\in #{attack}) {
+            x := #{attack} || y := v;
+        }
+    }
+
+    process (worker \\in {1, 2})
+    variables
+        y = #{attack};
+    {
+        worker_loop:
+        while (TRUE) {
+            go();
+        }
+    }
+    } *)
+    ====
+    """
+  end
+
+  defp crafted_algorithm(attack, :p) do
+    """
+    ---- MODULE M ----
+    (* --algorithm M
+    variables
+        x \\in #{attack};
+
+    macro go() begin
+        await #{attack};
+        with v \\in #{attack} do
+            x := #{attack} || y := v;
+        end with;
+    end macro;
+
+    process worker \\in {1, 2}
+    variables
+        y = #{attack};
+    begin
+        worker_loop:
+        while TRUE do
+            go();
+        end while;
+    end process;
+    end algorithm; *)
+    ====
+    """
   end
 
   test "ordinary expressions are still imported" do

@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+**All PlusCal output changes.** It could give a false OK, for instance for any spec with a single action. Write your PlusCal files again, and use `TLX.Emitter.Config.emit(spec, format: :pluscal)` for the `.cfg`. TLA+ output and `mix tlx.check` are not affected.
+
+### Changed (Sprint 77, part 2 — PlusCal output)
+
+- Each action is a macro, called from one loop, so an action is one step as in TLA+. See ADR-0019.
+- Atoms are model values, declared in `CONSTANTS`. They were strings.
+- Fairness, and the properties that can depend on it, are left out, and a comment in the file names them. PlusCal cannot make a single action fair.
+- A name that is a PlusCal keyword, and an `initial` constraint that PlusCal cannot declare, are errors.
+- The `pluscal_symbols` function of `TLX.Emitter.Format` is gone. PlusCal uses the TLA+ symbols.
+
+### Added (Sprint 77, part 2)
+
+- PlusCal output for processes, with their own variables.
+- PlusCal output for `initial` constraints of the form `x == value` and `in_set(x, set)`, and for properties.
+- `TLX.Emitter.Config.emit/2` takes `format: :pluscal`.
+- The PlusCal importer reads macros, `||`, `with`, the variables of a process, initial sets and properties. It still reads files from earlier versions.
+
+### Fixed (Sprint 77, part 2)
+
+- A spec with one action ran it once in PlusCal, so TLC could miss a broken invariant.
+- Two assignments in one action, such as a swap, ran one after the other.
+- Actions that alternate gave a false deadlock.
+- A variable whose name contains `process` no longer confuses the PlusCal importer.
+
 ## [0.5.10] - 2027-01-02
 
 **Fixes a regression in v0.5.9 for anyone who imports PlusCal.** Guards and invariants that compare a variable with an atom, such as `pc = "idle"`, were imported as comments. An action without its guard means something else. Import those files again. TLA+ import was not affected.

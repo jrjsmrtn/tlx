@@ -10,8 +10,6 @@ defmodule TLX.Processes do
   process, `state` means `state[self]`, where `self` is the member that acts.
   """
 
-  alias Spark.Dsl.Extension
-
   # Constructs that bind a name over a set: {op, name, set, body}
   @binders [:forall, :exists, :choose, :filter, :set_map, :fn_of, :seq_select, :select_seq]
 
@@ -30,19 +28,6 @@ defmodule TLX.Processes do
   def expand(process) do
     names = variable_names(process)
     %{process | actions: Enum.map(process.actions, &expand_action(&1, names, process.fairness))}
-  end
-
-  @doc "Raises for a spec with processes. `what` cannot express them yet."
-  def reject!(module, what) do
-    case Extension.get_entities(module, [:processes]) do
-      [] ->
-        :ok
-
-      [process | _] ->
-        raise ArgumentError,
-              "#{what} does not support processes yet (process #{inspect(process.name)} in " <>
-                "#{inspect(module)}). Emit TLA+ instead."
-    end
   end
 
   @doc """

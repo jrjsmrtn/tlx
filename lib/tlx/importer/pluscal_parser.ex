@@ -11,33 +11,43 @@ defmodule TLX.Importer.PlusCalParser do
   Parse a `.tla` file containing a PlusCal algorithm.
 
   Returns a map with `:module_name`, `:variables`, `:constants`, `:init`,
-  `:actions`, `:invariants`, `:processes`, and `:next_actions`.
+  `:initial`, `:actions`, `:invariants`, `:properties`, `:processes` and
+  `:not_imported`.
+
+  It reads the form that TLX writes, with a macro for each action, and the form of
+  TLX 0.5.10 and earlier, with a label for each action.
   """
   def parse(tla_string) do
-    module_name = extract_module_name(tla_string)
-    constants = extract_constants(tla_string)
     {algo_body, syntax} = extract_algorithm(tla_string)
-    invariants = extract_invariants(tla_string)
+    {declarations, body} = parse_variables(algo_body)
+    {macros, body} = extract_macros(body, syntax)
+    {processes, actions, unread} = parse_body(body, macros, syntax)
 
-    {variables, body} = parse_variables(algo_body)
-    {processes, actions} = parse_body(body, syntax)
-
-    init =
-      Enum.map(variables, fn {name, default} ->
-        if default, do: "#{name} = #{default}", else: nil
-      end)
-      |> Enum.reject(&is_nil/1)
+    {properties, invariants} =
+      tla_string |> extract_definitions() |> Enum.split_with(&temporal?/1)
 
     %{
-      module_name: module_name,
-      variables: Enum.map(variables, fn {name, _} -> name end),
-      constants: constants,
-      init: init,
+      module_name: extract_module_name(tla_string),
+      variables: Enum.map(declarations, & &1.name),
+      constants: extract_constants(tla_string),
+      init:
+        for(
+          %{name: name, default: text} when is_binary(text) <- declarations,
+          do: "#{name} = #{text}"
+        ),
+      initial: for(%{name: name, set: text} <- declarations, do: initial(name, text)),
       actions: actions,
       invariants: invariants,
+      properties: properties,
       processes: processes,
+      not_imported: unread,
       next_actions: []
     }
+  end
+
+  defp initial(name, set) do
+    text = "#{name} \\in #{set}"
+    %{expr: text, ast: expression_ast(text)}
   end
 
   alias TLX.Importer.{Codegen, ExprParser}
@@ -67,15 +77,15 @@ defmodule TLX.Importer.PlusCalParser do
     end
   end
 
-  defp extract_invariants(tla_string) do
-    # Invariants appear after END TRANSLATION, before ====
+  defp extract_definitions(tla_string) do
+    # Invariants and properties appear after END TRANSLATION, before ====
     case Regex.split(~r/\\?\*\s*END TRANSLATION/, tla_string) do
-      [_, after_translation] -> parse_invariant_lines(after_translation)
+      [_, after_translation] -> parse_definition_lines(after_translation)
       _ -> []
     end
   end
 
-  defp parse_invariant_lines(text) do
+  defp parse_definition_lines(text) do
     text
     |> String.split("\n")
     |> Enum.map(&String.trim/1)
@@ -87,6 +97,19 @@ defmodule TLX.Importer.PlusCalParser do
         _ -> []
       end
     end)
+  end
+
+  defp temporal?(%{ast: ast}) do
+    {_, found} =
+      Macro.prewalk(ast, false, fn
+        {op, _, args} = node, _ when op in [:always, :eventually, :leads_to] and is_list(args) ->
+          {node, true}
+
+        node, found ->
+          {node, found}
+      end)
+
+    found
   end
 
   # --- Algorithm extraction ---
@@ -109,40 +132,91 @@ defmodule TLX.Importer.PlusCalParser do
 
   # --- Variables parsing ---
 
+  # Also reads the variables of a process
   defp parse_variables(body) do
-    case Regex.run(~r/^variables\s*\n(.*?);/s, body) do
-      [full_match, vars_block] ->
-        variables = parse_var_declarations(vars_block)
-        rest = String.replace_leading(body, full_match, "") |> String.trim()
-        {variables, rest}
+    case Regex.run(~r/\A\s*variables?\s(.*?);(.*)\z/s, body) do
+      [_, declarations, rest] -> {parse_declarations(declarations), String.trim(rest)}
+      _ -> {[], body}
+    end
+  end
+
+  defp parse_declarations(text) do
+    for declaration <- split_at_commas(text), declaration != "" do
+      case Regex.run(~r/\A(\w+)\s*(=|\\in\b)\s*(.+)\z/s, declaration) do
+        [_, name, "=", default] -> %{name: name, default: default}
+        [_, name, "\\in", set] -> %{name: name, default: nil, set: set}
+        _ -> %{name: declaration, default: nil}
+      end
+    end
+  end
+
+  # Leaves alone the commas inside brackets, as in `s = {1, 2}`
+  defp split_at_commas(text) do
+    ~r/<<|>>|[(\[{]|[)\]}]|,|[^,()\[\]{}<>]+|[<>]/s
+    |> Regex.scan(text)
+    |> Enum.reduce({0, [""]}, fn [token], {depth, [current | done]} ->
+      cond do
+        token == "," and depth == 0 -> {0, ["", current | done]}
+        token in ["<<", "(", "[", "{"] -> {depth + 1, [current <> token | done]}
+        token in [">>", ")", "]", "}"] -> {depth - 1, [current <> token | done]}
+        true -> {depth, [current <> token | done]}
+      end
+    end)
+    |> elem(1)
+    |> Enum.reverse()
+    |> Enum.map(&String.trim/1)
+  end
+
+  # --- Macros ---
+
+  # Returns the macros, and the text without them.
+  defp extract_macros(body, syntax) do
+    opening = if syntax == :c_syntax, do: "\\{", else: "begin\\b"
+
+    case Regex.run(~r/\bmacro\s+(\w+)\s*\(\s*\)\s*#{opening}/, body, return: :index) do
+      [{start, length}, {name_start, name_length}] ->
+        name = binary_part(body, name_start, name_length)
+        before = binary_part(body, 0, start)
+        {macro, rest} = body |> drop_bytes(start + length) |> take_body(syntax, "end macro;")
+        {macros, rest} = extract_macros(before <> rest, syntax)
+        {[{name, macro} | macros], rest}
 
       _ ->
         {[], body}
     end
   end
 
-  defp parse_var_declarations(block) do
-    block
-    |> String.split(",")
-    |> Enum.map(fn decl ->
-      decl = String.trim(decl)
+  defp drop_bytes(text, count), do: binary_part(text, count, byte_size(text) - count)
 
-      case Regex.run(~r/^(\w+)\s*=\s*(.+)$/s, decl) do
-        [_, name, default] -> {name, String.trim(default)}
-        _ -> {decl, nil}
-      end
-    end)
-    |> Enum.reject(fn {name, _} -> name == "" end)
+  # The text up to the end of a block that is already open
+  defp take_body(text, :c_syntax, _closing) do
+    with :unclosed <- take_block(text, 0, ""), do: {text, ""}
+  end
+
+  defp take_body(text, :p_syntax, closing) do
+    case String.split(text, closing, parts: 2) do
+      [block, rest] -> {block, rest}
+      [block] -> {block, ""}
+    end
   end
 
   # --- Body parsing (actions and processes) ---
 
-  defp parse_body(body, syntax) do
-    if String.contains?(body, "process") do
-      {parse_processes(body, syntax), []}
+  @process ~r/^\s*(fair\s*\+?\s+)?process\b/m
+
+  defp parse_body(body, macros, syntax) do
+    if body =~ @process do
+      [_before | parts] = Regex.split(@process, body, include_captures: true)
+
+      parts
+      |> Enum.chunk_every(2)
+      |> Enum.map(fn [opening, text] -> parse_process(opening, text, macros, syntax) end)
+      |> Enum.reduce({[], [], []}, fn {process, actions, unread}, {processes, all, texts} ->
+        {processes ++ process, all ++ actions, texts ++ unread}
+      end)
     else
-      actions = parse_action_block(strip_outer_braces(body, syntax), syntax)
-      {[], actions}
+      {actions, unread} = body |> strip_outer_braces(syntax) |> parse_actions(macros, syntax)
+      {[], actions, unread}
     end
   end
 
@@ -161,43 +235,61 @@ defmodule TLX.Importer.PlusCalParser do
     |> String.trim()
   end
 
-  # --- Process parsing ---
+  # Returns {processes, top-level actions, texts that were not imported}
+  defp parse_process(opening, text, macros, syntax) do
+    header =
+      if syntax == :c_syntax,
+        do: ~r/\A\s*\(\s*(\w+)\s*(=|\\in\b)\s*(.*?)\)\s*((?:variables?\s.*?;\s*)?)\{(.*)\z/s,
+        else: ~r/\A\s*(\w+)\s*(=|\\in\b)\s*(.*?)\s*\n\s*((?:variables?\s.*?;\s*)?)begin\b(.*)\z/s
 
-  defp parse_processes(body, :c_syntax) do
-    Regex.scan(
-      ~r/process\s*\((\w+)\s*\\in\s*(\w+)\)\s*\{(.*?)\}/s,
-      body
-    )
-    |> Enum.map(fn [_, name, set, proc_body] ->
-      actions = parse_action_block(String.trim(proc_body), :c_syntax)
+    case Regex.run(header, text) do
+      [_, name, operator, set, variables, rest] ->
+        {body, _rest} = take_body(rest, syntax, "end process;")
+        {actions, unread} = parse_actions(String.trim(body), macros, syntax)
+        {variables, _} = parse_variables(variables)
+        # TLX makes each action fair, and PlusCal the process as a whole.
+        fair = if opening =~ "fair", do: ["fair process #{name}"], else: []
+        process = %{name: name, set: set, actions: actions, variables: variables}
+        {processes, actions, lost} = build_process(operator, process)
+        {processes, actions, unread ++ fair ++ lost}
 
-      %{
-        name: name,
-        set: set,
-        actions: actions,
-        variables: []
-      }
-    end)
+      _ ->
+        {[], [], [String.trim(opening <> text)]}
+    end
   end
 
-  defp parse_processes(body, :p_syntax) do
-    Regex.scan(
-      ~r/process\s+(\w+)\s*\\in\s*(\w+)\s*\nbegin\s*\n(.*?)end process;/s,
-      body
-    )
-    |> Enum.map(fn [_, name, set, proc_body] ->
-      actions = parse_action_block(String.trim(proc_body), :p_syntax)
+  # One process with a fixed name, as TLX writes for top-level actions
+  defp build_process("=", process) do
+    lost = for v <- process.variables, do: "variable #{v.name} of process #{process.name}"
+    {[], process.actions, lost}
+  end
 
-      %{
-        name: name,
-        set: set,
-        actions: actions,
-        variables: []
-      }
-    end)
+  # A variable of a TLX process starts with one value, not with any of a set.
+  defp build_process("\\in", process) do
+    lost = for %{name: name, set: set} <- process.variables, do: "#{name} \\in #{set}"
+    {[Map.put(process, :set_ast, expression_ast(process.set))], [], lost}
   end
 
   # --- Action block parsing ---
+
+  # Each macro that the body calls is an action. Without macros, each label is one.
+  defp parse_actions(body, macros, syntax) do
+    called =
+      for [_, name] <- Regex.scan(~r/\b(\w+)\s*\(\s*\)\s*;/, body),
+          {^name, _} = macro <- macros,
+          uniq: true,
+          do: macro
+
+    case called do
+      [] ->
+        {parse_action_block(body, syntax), []}
+
+      _ ->
+        # Assignments beside the calls are not part of any action.
+        unread = if body =~ ":=", do: [body], else: []
+        {Enum.map(called, fn {name, text} -> parse_single_action(name, text, syntax) end), unread}
+    end
+  end
 
   defp parse_action_block(body, syntax) do
     # Split on labels (word followed by colon at start of line or after whitespace)
@@ -210,9 +302,8 @@ defmodule TLX.Importer.PlusCalParser do
     |> Enum.reject(&loop?/1)
   end
 
-  # The label that TLX puts on the loop around several actions is not an action.
-  defp loop?(%{name: "main", body: body}), do: body =~ ~r/\Awhile\b/
-  defp loop?(_action), do: false
+  # The label that TLX puts on the loop around the actions is not an action.
+  defp loop?(%{body: body}), do: body =~ ~r/\Awhile\b/ and not (body =~ ":=")
 
   defp extract_labeled_actions(parts, syntax) do
     # Rebuild label+body pairs
@@ -244,10 +335,12 @@ defmodule TLX.Importer.PlusCalParser do
     body = String.trim(body)
 
     {guard, rest} = extract_await(body)
+    {picks, rest} = extract_with(rest, syntax)
     {transitions, branches} = extract_transitions_or_branches(rest, syntax)
 
     %{
       name: label,
+      picks: picks,
       body: body,
       guard: guard,
       guard_ast: expression_ast(guard),
@@ -257,12 +350,47 @@ defmodule TLX.Importer.PlusCalParser do
   end
 
   defp extract_await(body) do
-    case Regex.run(~r/^await\s+(.+?);(.*)$/s, body) do
-      [_, guard_expr, rest] ->
-        {String.trim(guard_expr), String.trim(rest)}
+    case Regex.run(~r/\A(?:await|when)\s+(.+?);(.*)\z/s, body) do
+      [_, guard, rest] ->
+        case rest |> String.trim() |> extract_await() do
+          {nil, rest} -> {String.trim(guard), rest}
+          {more, rest} -> {"(#{String.trim(guard)}) /\\ (#{more})", rest}
+        end
 
       _ ->
         {nil, body}
+    end
+  end
+
+  # Returns the choices, and the text inside the `with`.
+  defp extract_with(body, syntax) do
+    header =
+      if syntax == :c_syntax,
+        do: ~r/\Awith\s*\((.*?)\)\s*\{(.*)\z/s,
+        else: ~r/\Awith\s+(.*?)\s+do\b(.*)end with;/s
+
+    case Regex.run(header, body) do
+      [_, choices, rest] ->
+        rest = if syntax == :c_syntax, do: rest |> take_body(syntax, nil) |> elem(0), else: rest
+        {inner, rest} = rest |> String.trim() |> extract_with(syntax)
+        {(choices |> split_at_commas() |> Enum.flat_map(&parse_choice/1)) ++ inner, rest}
+
+      _ ->
+        {[], body}
+    end
+  end
+
+  defp parse_choice(text) do
+    case Regex.run(~r/\A(\w+)\s*(=|\\in\b)\s*(.+)\z/s, text) do
+      [_, name, "\\in", set] ->
+        [%{name: name, expr: set, ast: expression_ast(set)}]
+
+      # `with x = e` is the choice from a set with one member.
+      [_, name, "=", value] ->
+        [%{name: name, expr: "{#{value}}", ast: expression_ast("{#{value}}")}]
+
+      _ ->
+        []
     end
   end
 
@@ -277,7 +405,7 @@ defmodule TLX.Importer.PlusCalParser do
     end
   end
 
-  # PlusCal output writes atoms as strings. A string that cannot be the name of a
+  # TLX 0.5.10 and earlier wrote atoms as strings. A string that cannot be the name of a
   # TLA+ constant was not one of them.
   defp strings_to_atoms(ast) do
     Macro.prewalk(ast, fn
@@ -298,7 +426,7 @@ defmodule TLX.Importer.PlusCalParser do
   end
 
   defp parse_assignments(body) do
-    Regex.scan(~r/(\w+)\s*:=\s*(.+?);/s, body)
+    Regex.scan(~r/(\w+)\s*:=\s*(.+?)\s*(?:\|\||;)/s, body)
     |> Enum.map(fn [_, var, expr] ->
       expr = String.trim(expr)
       %{variable: var, expr: expr, ast: expression_ast(expr)}

@@ -82,20 +82,6 @@ defmodule TLX.Emitter.FormatTest do
     end
   end
 
-  describe "format_ast/2 with PlusCal symbols" do
-    setup do
-      {:ok, s: Format.pluscal_symbols()}
-    end
-
-    test "quotes atoms", %{s: s} do
-      assert Format.format_ast(:idle, s) == "\"idle\""
-    end
-
-    test "uses TLA operators", %{s: s} do
-      assert Format.format_ast({:==, [], [var_ast(:x), 0]}, s) == "x = 0"
-    end
-  end
-
   describe "format_ast/2 with Elixir symbols" do
     setup do
       {:ok, s: Format.elixir_symbols()}
@@ -154,7 +140,6 @@ defmodule TLX.Emitter.FormatTest do
 
     test "formats atoms per convention" do
       assert Format.format_value(:idle, Format.tla_symbols()) == "idle"
-      assert Format.format_value(:idle, Format.pluscal_symbols()) == "\"idle\""
       assert Format.format_value(:idle, Format.elixir_symbols()) == ":idle"
     end
 

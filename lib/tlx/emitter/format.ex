@@ -37,11 +37,6 @@ defmodule TLX.Emitter.Format do
     wrap_or: true
   }
 
-  @pluscal_symbols %{
-    @tla_symbols
-    | atom: :quoted
-  }
-
   @unicode_symbols %{
     and: "∧",
     or: "∨",
@@ -96,9 +91,6 @@ defmodule TLX.Emitter.Format do
 
   @doc "TLA+ symbol table"
   def tla_symbols, do: @tla_symbols
-
-  @doc "PlusCal symbol table (atoms are quoted)"
-  def pluscal_symbols, do: @pluscal_symbols
 
   @doc "Unicode symbol table"
   def unicode_symbols, do: @unicode_symbols
@@ -611,7 +603,6 @@ defmodule TLX.Emitter.Format do
 
   # Atom rendering depends on the emitter's convention
   defp format_atom(atom, %{atom: :unquoted}), do: Atom.to_string(atom)
-  defp format_atom(atom, %{atom: :quoted}), do: "\"#{Atom.to_string(atom)}\""
   defp format_atom(nil, %{atom: :elixir}), do: "nil"
   defp format_atom(atom, %{atom: :elixir}), do: ":#{atom}"
 end
