@@ -7,6 +7,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.9] - 2027-01-02
+
+**Specs with processes change meaning, and may now fail.** TLC used to check a single worker, whatever the set, so its OK could be wrong. Run `mix tlx.check` again on specs that use `process`.
+
+### Security (Sprint 76)
+
+- Text in an imported file can no longer become code in the generated spec. A crafted guard, `next`, invariant, property or name could run code when the spec was compiled. An expression that does not parse is now a comment, and a name that is not an identifier is an error.
+
+### Changed (Sprint 76 — processes)
+
+- Each member of a process's set acts on its own and has its own copy of the process's variables. `self` is the member that acts. Fairness applies to each member. See ADR-0018.
+- An invariant, property or other action reads a process variable with `at(state, p)`. Using `state` alone there is a compile error.
+- Variables and actions of a process need names used nowhere else in the spec.
+- PlusCal output raises an error for a spec with processes. It gave false results, or did not translate.
+- An action, invariant or property with the name of an atom is a compile error. TLA+ does not allow it.
+
+### Added (Sprint 76)
+
+- The simulator runs processes.
+
+### Fixed (Sprint 76)
+
+- The TLA+ importer no longer drops everything after the first line it cannot read without saying so. It lists what it left out in comments, and continues after definitions with parameters.
+- Elixir and symbols output accept any process set. `set [:p1, :p2]` crashed them. Symbols output includes the fairness of a process.
+- Elixir output writes `at`, `except`, `in_set` and `set_of` as calls inside `e(...)`, and list sets as lists.
+- The `formal-spec` skill's enrichment example had an action with the name of a state, which SANY rejects.
+
 ## [0.5.8] - 2027-01-02
 
 **The simulator may now report a violation, or stop with an error, for a spec it used to call OK.** It ignored `branch`, `pick`, processes, `initial` and constant values, so its OK could be wrong. Run `mix tlx.simulate` again on specs that use them.

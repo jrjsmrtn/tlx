@@ -54,7 +54,20 @@ Closing the `partial` / `✗` gap is the focus of [sprints 54–59](../roadmap/r
 | `A == P1 \/ P2` (disjunction) | `branch :p1 do ... end` + `branch :p2 do ... end` | `✗`      | Disjunction body captured as raw string                     |
 | `\E x \in S : action(x)`      | `pick :x, :s do ... end`                          | `✗`      | Body captured raw — Sprint 55                               |
 
-## Processes (PlusCal)
+## Processes
+
+TLX writes a process to TLA+ as follows ([ADR-0018](../adr/0018-what-a-process-means.md)). The importer does not read this form back. It lists the definitions in comments.
+
+| TLA+                                  | TLX                                     |
+| ------------------------------------- | --------------------------------------- |
+| `state = [self \in S \|-> idle]`      | `variable :state, :idle` in the process |
+| `a(self) == ... state[self]`          | `action :a` using `state`               |
+| `state' = [state EXCEPT ![self] = v]` | `next :state, v` in the process         |
+| `\E self \in S : a(self) \/ b(self)`  | `process :p do set(:s); ... end`        |
+| `\A self \in S : WF_vars(a(self))`    | `fairness :weak`                        |
+| `state[p]`                            | `at(state, p)` outside the process      |
+
+PlusCal output does not support processes yet. The importer reads them in part:
 
 | PlusCal             | TLX                                      | Importer  | Notes                                                     |
 | ------------------- | ---------------------------------------- | --------- | --------------------------------------------------------- |

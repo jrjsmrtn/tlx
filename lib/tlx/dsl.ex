@@ -273,7 +273,8 @@ defmodule TLX.Dsl do
       actions: [@action],
       variables: [@variable]
     ],
-    describe: "Declare a concurrent process (PlusCal `process (Name \\in Set)`)."
+    describe:
+      "Declare a concurrent process: each member of the set has its own copy of the variables, and `self` is the member that acts."
   }
 
   @processes %Spark.Dsl.Section{
@@ -369,7 +370,11 @@ defmodule TLX.Dsl do
       @properties,
       @refinements
     ],
-    transformers: [TLX.Transformers.ClosedAtoms, TLX.Transformers.TypeOK],
+    transformers: [
+      TLX.Transformers.ClosedAtoms,
+      TLX.Transformers.CheckNames,
+      TLX.Transformers.TypeOK
+    ],
     verifiers: [
       TLX.Verifiers.TransitionTargets,
       TLX.Verifiers.EmptyAction,

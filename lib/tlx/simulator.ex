@@ -11,6 +11,7 @@ defmodule TLX.Simulator do
 
   alias Spark.Dsl.Extension
   alias TLX.Action
+  alias TLX.Processes
 
   @doc """
   Run random walk simulations on a compiled spec module.
@@ -22,7 +23,7 @@ defmodule TLX.Simulator do
     * `:constants` — map of constant name to value, such as
       `%{max: 3, nodes: [:n1, :n2]}`. Overrides values declared in the spec.
 
-  Raises `ArgumentError` for a spec it cannot run: one with processes, `initial`
+  Raises `ArgumentError` for a spec it cannot run: one with `initial`
   constraints, or an expression it does not know.
 
   Returns `{:ok, stats}` or `{:error, violation, trace}`.
@@ -37,15 +38,19 @@ defmodule TLX.Simulator do
     constants = Extension.get_entities(module, [:constants])
     actions = Extension.get_entities(module, [:actions])
     invariants = Extension.get_entities(module, [:invariants])
+    processes = module |> Extension.get_entities([:processes]) |> Enum.map(&Processes.expand/1)
 
-    reject_unsupported!(module, variables)
+    reject_unsupported!(module, variables ++ Enum.flat_map(processes, & &1.variables))
 
     init_state =
       variables
       |> build_init()
       |> Map.merge(build_constants(constants, Map.new(opts[:constants] || %{})))
+      |> add_process_variables(processes)
 
-    action_list = Enum.map(actions, &build_action/1)
+    action_list =
+      Enum.map(actions, &build_action/1) ++ Enum.flat_map(processes, &build_process_actions/1)
+
     invariant_list = build_invariants(invariants)
 
     run_simulations(init_state, action_list, invariant_list, num_runs, max_steps)
@@ -54,11 +59,6 @@ defmodule TLX.Simulator do
   # Anything skipped here would make the simulator report OK for a spec it did
   # not check, so what it cannot run is an error.
   defp reject_unsupported!(module, variables) do
-    case Extension.get_entities(module, [:processes]) do
-      [] -> :ok
-      [process | _] -> unsupported!("process #{inspect(process.name)} in #{inspect(module)}")
-    end
-
     if Extension.get_entities(module, [:initial]) != [] do
       unsupported!("the `initial` constraints of #{inspect(module)}")
     end
@@ -155,6 +155,13 @@ defmodule TLX.Simulator do
     Map.new(variables, fn var -> {var.name, var.default} end)
   end
 
+  # Each member of a process has its own value.
+  defp add_process_variables(state, processes) do
+    for process <- processes, var <- process.variables, into: state do
+      {var.name, Map.new(elements(process.set, state), &{&1, var.default})}
+    end
+  end
+
   # A constant without a value stands for itself, like a TLC model value.
   defp build_constants(constants, values) do
     Map.new(constants, fn c ->
@@ -177,6 +184,22 @@ defmodule TLX.Simulator do
        action.with_choices != [] -> pick_steps(action, shared)
        true -> fn _state -> [{%{}, shared}] end
      end}
+  end
+
+  defp build_process_actions(process) do
+    Enum.map(process.actions, fn action ->
+      {guard_fn, steps_fn} = build_action(action)
+      {fn _state -> true end, &member_steps(process.set, guard_fn, steps_fn, &1)}
+    end)
+  end
+
+  # The action can happen for any member of the process, which it sees as `self`.
+  defp member_steps(set, guard_fn, steps_fn, state) do
+    for member <- elements(set, state),
+        scope = Map.put(state, :self, member),
+        guard_fn.(scope),
+        {bindings, transitions} <- steps_fn.(scope),
+        do: {Map.put(bindings, :self, member), transitions}
   end
 
   defp branch_steps(action, shared) do

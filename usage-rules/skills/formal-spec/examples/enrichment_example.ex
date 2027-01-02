@@ -70,7 +70,7 @@ defspec ReconcilerSpec do
   end
 
   # Return to idle after sync
-  action :idle do
+  action :settle do
     guard(e(status == :in_sync))
     next :status, :idle
   end

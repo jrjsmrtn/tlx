@@ -20,6 +20,8 @@ TLX is a Spark DSL for writing TLA+/PlusCal specifications in Elixir with TLC mo
 - Actions: `action :name do guard(...); next :var, value end`
 - Branches: `branch :name do ... end` inside actions for non-deterministic choice
 - Pick: `pick :var, :set do ... end` for non-deterministic selection. The set is a name, a list or a set expression. Do not combine with `branch` in one action
+- Processes: `process :worker do set(:procs); variable :state, :idle; action ... end`. Each member of the set has its own `state`, and `self` is the member that acts. Outside the process, read one member: `forall(:p, :procs, e(at(state, p) != :bad))`. No PlusCal output
+- Names: an action, invariant or property cannot have the name of an atom used as a value
 - Invariants: `invariant :name, e(boolean_expression)`
 - Properties: `property :name, always(eventually(e(...)))`
 - Refinement: `refines AbstractSpec do mapping :var, e(expr) end`
@@ -85,8 +87,8 @@ All extraction tasks accept `--output file.ex` and `--format pattern|codegen`.
 ### Emit and verify
 
 - `mix tlx.emit MySpec --format tla|pluscal-c|pluscal-p|elixir|dot|mermaid|plantuml|d2|symbols` — emit specification or diagram
-- `mix tlx.check MySpec` — emit PlusCal, translate, run TLC
-- `mix tlx.simulate MySpec --runs 100` — Elixir random walk simulation (refuses processes and `initial`; bind constants with `--constant max=3`)
+- `mix tlx.check MySpec` — emit TLA+, run TLC
+- `mix tlx.simulate MySpec --runs 100` — Elixir random walk simulation (refuses `initial`; bind constants with `--constant max=3`)
 - `mix tlx.import spec.tla --format tla|pluscal` — import TLA+/PlusCal to TLX DSL
 - `mix tlx.list` — discover spec modules in the project
 - `mix tlx.watch MySpec` — auto-simulate on file changes

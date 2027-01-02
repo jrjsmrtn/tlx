@@ -6,6 +6,8 @@ Date: 2026-04-18
 
 Accepted
 
+Amended by [ADR-0018](0018-what-a-process-means.md): processes are not read back from TLA+.
+
 ## Context
 
 TLX has two complementary surfaces over the same IR:
