@@ -19,14 +19,35 @@ defmodule TLX.SANYHelper do
   @doc "Returns true if tla2tools.jar is available."
   def available?, do: tla2tools_path() != nil
 
-  @doc "Run SANY parser on a .tla file. Returns {:ok, output} or {:error, output}."
+  @doc """
+  Run the SANY parser on a .tla file. Returns {:ok, output} or {:error, output}.
+
+  SANY exits 0 even when it reports semantic errors such as unknown operators,
+  so the exit code alone proves nothing. The output must also be free of error
+  markers and show that the module itself reached semantic processing.
+  """
   def sany_check(tla_path) do
     jar = tla2tools_path()
+    module_name = Path.basename(tla_path, ".tla")
 
-    {output, exit_code} =
-      System.cmd("java", ["-cp", jar, "tla2sany.SANY", tla_path], stderr_to_stdout: true)
+    # SANY unpacks its standard modules into java.io.tmpdir. A private directory
+    # keeps parallel runs from deleting each other's files.
+    args = [
+      "-Djava.io.tmpdir=#{Path.dirname(tla_path)}",
+      "-cp",
+      jar,
+      "tla2sany.SANY",
+      tla_path
+    ]
 
-    if exit_code == 0, do: {:ok, output}, else: {:error, output}
+    {output, exit_code} = System.cmd("java", args, stderr_to_stdout: true)
+
+    accepted? =
+      exit_code == 0 and
+        not (output =~ ~r/^\*\*\* |Fatal error|Parse Error|Exception:/m) and
+        output =~ ~r/^Semantic processing of module #{Regex.escape(module_name)}$/m
+
+    if accepted?, do: {:ok, output}, else: {:error, output}
   end
 
   @doc "Run pcal.trans on a .tla file containing PlusCal. Returns {:ok, output} or {:error, output}."

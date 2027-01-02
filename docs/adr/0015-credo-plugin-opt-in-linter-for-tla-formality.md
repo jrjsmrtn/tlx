@@ -59,7 +59,7 @@ A third check, identifier naming conventions (mapping Elixir atom case to idioma
 
 ## Amendment (2027-01-02): NestingDepth withdrawn
 
-The initial check set also listed `TLX.Credo.Check.NestingDepth`, to flag nesting of three levels or more because it was thought to trigger a `FunctionClauseError` warning in Spark. That was a wrong diagnosis, which the Context section above still reflects. The warning came from a bug in `TLX.Verifiers.TransitionTargets` that affected every spec with a process, at any depth. [Sprint 71](../sprints/sprint-0071-plan.md) fixed it, so there is nothing left to lint.
+The initial check set also listed `TLX.Credo.Check.NestingDepth`, to flag nesting of three levels or more because it was thought to trigger a `FunctionClauseError` warning in Spark. That was a wrong diagnosis, which the Context section above still reflects. The warning came from a bug in `TLX.Verifiers.TransitionTargets` that affected every spec with a process, at any depth. Sprint 71 fixed it, so there is nothing left to lint.
 
 The packaging, discovery, default state and categorization decisions are unchanged.
 

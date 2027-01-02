@@ -14,8 +14,9 @@ defmodule TLX.Temporal do
       eventually(expr)          # <>P
       always(eventually(expr))  # []<>P
       leads_to(p, q)            # P ~> Q (equivalent to [](P => <>Q))
-      until(p, q)               # P \U Q (strong — Q must eventually hold)
-      weak_until(p, q)          # P \W Q (weak — P may hold forever)
+
+  `until/2` and `weak_until/2` also exist, but TLA+ has no such operators, so a
+  spec that uses them cannot be emitted as TLA+ or checked with TLC.
 
   ## Quantifiers
 
@@ -32,10 +33,18 @@ defmodule TLX.Temporal do
   def eventually(expr), do: {:eventually, expr}
   def leads_to(p, q), do: {:leads_to, p, q}
 
-  @doc "Strong until. `P \\U Q` in TLA+. P holds until Q becomes true; Q must eventually hold."
+  @doc """
+  Strong until: P holds until Q becomes true, and Q must eventually hold.
+
+  TLA+ has no until operator, so emitting TLA+ raises `ArgumentError`.
+  """
   def until(p, q), do: {:until, p, q}
 
-  @doc "Weak until. `P \\W Q` in TLA+. P holds until Q becomes true, or P holds forever."
+  @doc """
+  Weak until: P holds until Q becomes true, or P holds forever.
+
+  TLA+ has no until operator, so emitting TLA+ raises `ArgumentError`.
+  """
   def weak_until(p, q), do: {:weak_until, p, q}
 
   def forall(var, set, expr), do: {:forall, var, set, expr}

@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed (Sprint 72 — valid TLA+ for every spec)
+
+- Atoms used only in guards, invariants, properties, initial constraints, `pick` sets, collection defaults, or inside `case_of`, `record` and `except_many` are now declared as constants. They were missing from `CONSTANTS`, so TLC rejected the spec with `Unknown operator`. Names that are not values, such as the variable bound by `forall`, are no longer collected.
+- A spec with no actions now gets `Next == UNCHANGED vars`, and one with no initial values gets `Init == TRUE`. `Spec` referred to both without defining them. A spec with no variables no longer emits `Spec`.
+- `until/2` and `weak_until/2` raise an error that names the property when TLA+ is emitted. They produced `\U` and `\W`, which are not TLA+ operators, so SANY and TLC rejected the whole spec. The reference docs no longer list them as supported.
+- The SANY integration tests now read SANY's output. They relied on its exit code, which is 0 even for semantic errors, and so passed for 14 specs that SANY rejected.
+
 ## [0.5.4] - 2027-01-02
 
 Patch release. Fixes the verifier crash that affected every spec containing a `process`. Specs that assign an undeclared variable in a process action or inside `pick` will now show a compiler warning naming it.

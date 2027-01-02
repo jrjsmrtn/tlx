@@ -86,6 +86,28 @@ defmodule TLX.Integration.SANYTest do
     end
   end
 
+  # Without these, a helper that accepts everything would go unnoticed.
+  describe "the SANY check itself" do
+    test "accepts a valid module", %{dir: dir} do
+      assert {:ok, _} = check(dir, "Good", "VARIABLE x\nInit == x = 0")
+    end
+
+    test "rejects an unknown operator, which SANY reports with exit code 0", %{dir: dir} do
+      assert {:error, output} = check(dir, "Unknown", "Init == undeclared = 0")
+      assert output =~ "Unknown operator"
+    end
+
+    test "rejects a syntax error", %{dir: dir} do
+      assert {:error, _} = check(dir, "Syntax", "Init == = =")
+    end
+
+    defp check(dir, name, body) do
+      path = Path.join(dir, "#{name}.tla")
+      File.write!(path, "---- MODULE #{name} ----\nEXTENDS Integers\n#{body}\n====\n")
+      SANYHelper.sany_check(path)
+    end
+  end
+
   for spec <- @specs do
     @tag spec: spec
     test "SANY accepts TLA+ output for #{inspect(spec)}", %{dir: dir} do
