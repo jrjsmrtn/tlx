@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.8] - 2027-01-02
+
 **The simulator may now report a violation, or stop with an error, for a spec it used to call OK.** It ignored `branch`, `pick`, processes, `initial` and constant values, so its OK could be wrong. Run `mix tlx.simulate` again on specs that use them.
 
 ### Changed (Sprint 75 — wrong results)

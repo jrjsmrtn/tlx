@@ -104,7 +104,7 @@ together, then `pick`, then the rest.
 - [x] TLC runs every example to the end, with the expected result
 - [x] SANY accepts each `pick` form, and translated PlusCal too
 - [x] Specs that do not use these constructs emit the same TLA+ as before
-- [ ] All pre-push gates and CI pass
+- [x] All pre-push gates and CI pass
 
 ## Risk
 

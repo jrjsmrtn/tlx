@@ -2,7 +2,7 @@
 
 **Completed**: 2027-01-02
 **Phase**: Model Checking Correctness
-**Target Version**: v0.5.8
+**Released in**: v0.5.8
 
 ## What landed
 
