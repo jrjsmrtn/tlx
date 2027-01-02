@@ -10,6 +10,8 @@ defmodule TLX.Importer.Codegen do
   map from `TlaParser.parse/1` or `PlusCalParser.parse/1`.
   """
 
+  alias TLX.Importer.Text
+
   @doc """
   Convert a parsed spec map into formatted TLX DSL source code.
 
@@ -20,11 +22,12 @@ defmodule TLX.Importer.Codegen do
     * `:init` — list of "var = val" strings (for defaults)
     * `:actions` — list of `%{name, guard, transitions}` maps
     * `:invariants` — list of `%{name, expr}` maps
-    * `:not_imported` — (optional) list of texts to report in comments
+    * `:extends` — (optional) list of module names
+    * `:not_imported` — (optional) list of texts, or `{what, text}`, to report in comments
     * `:processes` — (optional) list of `%{name, set, actions, variables}` maps
     * `:initial` — (optional) list of `%{expr, ast}` maps, for `initial` constraints
 
-  An action can have `:branches` and `:picks`.
+  An action can have `:branches`, `:picks` and `:fairness`.
   """
   def to_tlx(parsed) do
     parsed = restore_constant_atoms(parsed)
@@ -42,6 +45,7 @@ defmodule TLX.Importer.Codegen do
     items = fn key -> parsed[key] || [] end
 
     [
+      emit_extends(items.(:extends)),
       emit_variables(items.(:variables), parse_init_defaults(items.(:init))),
       emit_constants(items.(:constants)),
       emit_initial(items.(:initial)),
@@ -480,6 +484,14 @@ defmodule TLX.Importer.Codegen do
     """
   end
 
+  # Every spec extends the first two, and Integers extends Naturals.
+  defp emit_extends(modules) do
+    case modules -- ~w(Integers FiniteSets Naturals) do
+      [] -> nil
+      modules -> "  extends [#{Enum.map_join(modules, ", ", &":#{name!(&1)}")}]\n"
+    end
+  end
+
   # --- Variable emission ---
 
   defp emit_variables([], _defaults), do: nil
@@ -572,6 +584,7 @@ defmodule TLX.Importer.Codegen do
 
     lines =
       ["#{indent}action :#{name!(name)} do"] ++
+        emit_fairness(action[:fairness], inner) ++
         emit_guard("await", action, inner) ++
         emit_transitions(action, indent) ++
         Enum.map(Map.get(action, :branches, []), &emit_branch(&1, inner)) ++
@@ -579,6 +592,11 @@ defmodule TLX.Importer.Codegen do
 
     Enum.join(lines, "\n")
   end
+
+  defp emit_fairness(nil, _indent), do: []
+
+  defp emit_fairness(kind, indent) when kind in [:weak, :strong],
+    do: ["#{indent}fairness :#{kind}"]
 
   # TLX nests the picks of an action, so the last one sees the values of the others.
   defp emit_transitions(action, indent) do
@@ -740,7 +758,11 @@ defmodule TLX.Importer.Codegen do
   end
 
   defp emit_not_imported(texts),
-    do: Enum.map(texts, &("  " <> not_imported("definition", &1)))
+    do:
+      Enum.map(texts, fn
+        {what, text} -> "  " <> not_imported(what, text)
+        text -> "  " <> not_imported("definition", text)
+      end)
 
   defp not_imported(what, text),
     do: "# #{what} not imported: #{inspect(text, printable_limit: :infinity)}"
@@ -809,20 +831,21 @@ defmodule TLX.Importer.Codegen do
   defp default_literals do
     [
       {~r/\A(-?\d+)\z/, :integer},
-      # Atoms are bare names in TLA+ and strings in PlusCal.
-      {~r/\A"(\w+)"\z/, :atom},
+      {~r/\A"([^"\\]*)"\z/, :string},
+      # Atoms are bare names.
       {~r/\A([A-Za-z_]\w*)\z/, :atom},
       {~r/\A<<(.*)>>\z/s, :list},
-      {~r/\A\{(.*)\}\z/s, :set}
+      {~r/\A\{(.*)\}\z/s, :set},
+      # The empty function, as TLX emits it
+      {~r/\A\[\w+ \\in \{\} \|-> 0()\]\z/, :empty_map},
+      {~r/\A\[(.*)\]\z/s, :record},
+      {~r/\A\((.*:>.*)\)\z/s, :map}
     ]
   end
 
   defp parse_default(text) when text in ["TRUE", "true"], do: {:ok, true}
   defp parse_default(text) when text in ["FALSE", "false"], do: {:ok, false}
   defp parse_default("nil"), do: {:ok, nil}
-
-  # The empty function, as TLX emits it
-  defp parse_default("[x \\in {} |-> 0]"), do: {:ok, %{}}
 
   defp parse_default(text) do
     Enum.find_value(default_literals(), :error, fn {pattern, kind} ->
@@ -831,6 +854,7 @@ defmodule TLX.Importer.Codegen do
   end
 
   defp build_default(:integer, text), do: {:ok, String.to_integer(text)}
+  defp build_default(:string, text), do: {:ok, text}
   defp build_default(:atom, text), do: {:ok, String.to_atom(text)}
   defp build_default(:list, inner), do: parse_elements(inner)
 
@@ -838,14 +862,37 @@ defmodule TLX.Importer.Codegen do
     with {:ok, list} <- parse_elements(inner), do: {:ok, MapSet.new(list)}
   end
 
-  # An element that holds a comma, such as a nested list, does not parse.
+  defp build_default(:empty_map, _text), do: {:ok, %{}}
+
+  # [a |-> 1, b |-> 2]
+  defp build_default(:record, inner) do
+    parse_pairs(inner, ",", "|->", fn key ->
+      if key =~ ~r/\A\w+\z/, do: {:ok, String.to_atom(key)}, else: :error
+    end)
+  end
+
+  # (1 :> 0 @@ 2 :> 0)
+  defp build_default(:map, inner), do: parse_pairs(inner, "@@", ":>", &parse_default/1)
+
+  defp parse_pairs(text, separator, arrow, parse_key) do
+    pairs =
+      for pair <- Text.split(text, separator) do
+        with {key, value} <- Text.cut(pair, arrow),
+             {:ok, key} <- parse_key.(String.trim(key)),
+             {:ok, value} <- parse_default(String.trim(value)),
+             do: {key, value}
+      end
+
+    if Enum.all?(pairs, &match?({_, _}, &1)), do: {:ok, Map.new(pairs)}, else: :error
+  end
+
   defp parse_elements(inner) do
     case String.trim(inner) do
       "" ->
         {:ok, []}
 
       inner ->
-        parsed = inner |> String.split(",") |> Enum.map(&parse_default(String.trim(&1)))
+        parsed = inner |> Text.split(",") |> Enum.map(&parse_default/1)
         if :error in parsed, do: :error, else: {:ok, Enum.map(parsed, &elem(&1, 1))}
     end
   end

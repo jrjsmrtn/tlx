@@ -657,18 +657,41 @@ defmodule TLX.Emitter.Format do
   def format_value(%MapSet{} = val, s),
     do: "{#{val |> MapSet.to_list() |> Enum.map_join(", ", &format_value(&1, s))}}"
 
-  def format_value(%{} = val, _s) when map_size(val) == 0, do: "[x \\in {} |-> 0]"
+  def format_value(%{} = val, _s) when map_size(val) == 0, do: "[key_ \\in {} |-> 0]"
 
   def format_value(%{} = val, s) do
-    fields =
-      Enum.map_join(val, ", ", fn {k, v} ->
-        "#{format_value(k, s)} |-> #{format_value(v, s)}"
-      end)
+    if record?(val) do
+      "[#{Enum.map_join(val, ", ", fn {k, v} -> "#{k} |-> #{format_value(v, s)}" end)}]"
+    else
+      pairs =
+        Enum.map_join(val, " @@ ", fn {k, v} ->
+          "#{format_value(k, s)} :> #{format_value(v, s)}"
+        end)
 
-    "[#{fields}]"
+      "(#{pairs})"
+    end
   end
 
   def format_value(val, _s), do: inspect(val)
+
+  # The keys of a TLA+ record are names.
+  defp record?(map), do: map |> Map.keys() |> Enum.all?(&(is_atom(&1) and not is_boolean(&1)))
+
+  @doc """
+  The modules that the TLA+ text of these variables needs: `TLC` defines `:>` and `@@`,
+  for maps whose keys are not atoms.
+  """
+  def modules_for(variables) do
+    if Enum.any?(variables, &(&1.has_default? and function?(&1.default))), do: [:TLC], else: []
+  end
+
+  defp function?(%MapSet{} = set), do: Enum.any?(set, &function?/1)
+  defp function?(list) when is_list(list), do: Enum.any?(list, &function?/1)
+
+  defp function?(%{} = map),
+    do: not record?(map) or Enum.any?(map, fn {k, v} -> function?(k) or function?(v) end)
+
+  defp function?(_value), do: false
 
   @doc "Unwrap an `{:expr, ast}` tuple, passing through other values."
   def unwrap_expr({:expr, ast}), do: ast

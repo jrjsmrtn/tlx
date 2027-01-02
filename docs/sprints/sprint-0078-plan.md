@@ -2,7 +2,7 @@
 
 **Target Version**: v0.5.12 for part 1, v0.5.13 for part 2
 **Phase**: Model Checking Correctness
-**Status**: Part 1 released in v0.5.12, part 2 planned
+**Status**: Part 1 released in v0.5.12, part 2 finished 2027-01-02
 
 ## Goal
 
@@ -123,6 +123,8 @@ TLX writes none of these statements itself. They come from hand-written files.
 10. The Elixir and symbols outputs write `pick`, `initial` and `refines`, which they
     leave out without saying so. Found during part 1: an action with a `pick` loses
     its assignments in the Elixir output.
+11. The TLA+ importer reads or reports what it lost in silence. Found when part 2
+    started: it lost branches, `pick`, `initial` and fairness from TLA+ that TLX wrote.
 
 ## How it will be checked
 
@@ -163,11 +165,11 @@ Part 1:
 
 Part 2:
 
-- [ ] A spec that uses sequences survives both importers, and SANY accepts it
-- [ ] Every statement in the table above is imported or reported
-- [ ] `%{1 => 0}` works in TLC
-- [ ] The Elixir output of every spec in the tests gives the same TLA+ when compiled
-- [ ] Each binder gives a compile error for a name that is taken
+- [x] A spec that uses sequences survives both importers, and SANY accepts it
+- [x] Every statement in the table above is imported or reported
+- [x] `%{1 => 0}` works in TLC
+- [x] The Elixir output of every spec in the tests gives the same TLA+ when compiled
+- [x] Each binder gives a compile error for a name that is taken
 
 Both:
 

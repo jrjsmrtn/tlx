@@ -5,7 +5,7 @@ from a GenServer module, enrich it with invariants, and verify it with TLC.
 
 ## Prerequisites
 
-- TLX installed (`{:tlx, "~> 0.4.0"}`)
+- TLX installed (`{:tlx, "~> 0.5.0"}`)
 - A GenServer module to extract from
 - Java installed (for TLC)
 

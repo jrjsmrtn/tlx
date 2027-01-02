@@ -97,6 +97,22 @@ defmodule TLX.Emitter.BracketsTest do
     found
   end
 
+  describe "the Elixir output compiled again gives the same TLA+" do
+    for {module, _, _} <- TLX.VerdictSpecs.for_tlc() ++ TLX.PlusCalRoundTrip.examples() do
+      test inspect(module) do
+        name = Module.concat(__MODULE__, "Again#{System.unique_integer([:positive])}")
+        header = "defmodule #{inspect(unquote(module))} do"
+        source = ElixirEmitter.emit(unquote(module))
+        assert String.starts_with?(source, header)
+        source = String.replace(source, header, "defmodule #{inspect(name)} do")
+        [{again, _} | _] = Code.compile_string(source)
+        assert lines(TLA.emit(again)) == lines(TLA.emit(unquote(module)))
+      end
+    end
+
+    defp lines(tla), do: tla |> String.split("\n") |> tl()
+  end
+
   # Without line numbers, and with the one way of writing each of these
   defp same(ast) do
     Macro.prewalk(ast, fn
