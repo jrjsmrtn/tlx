@@ -2,7 +2,7 @@
 
 ## Current Status
 
-- **Latest Release**: v0.5.4
+- **Latest Release**: v0.5.5
 - **Status**: Active development
 
 ## Sprint Index

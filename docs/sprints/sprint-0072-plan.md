@@ -1,8 +1,8 @@
 # Sprint 72 — Make the SANY Tests Able to Fail
 
-**Target Version**: v0.5.5
+**Target Version**: v0.5.5 (released 2027-01-02)
 **Phase**: Model Checking Correctness
-**Status**: Complete, not yet released
+**Status**: Complete
 
 ## Context
 
@@ -55,7 +55,7 @@ suite is accepted.
 - [x] 13 of the 14 specs are accepted by SANY
 - [x] `LivenessSpec` no longer uses `until`, and using it raises a clear error
 - [x] The full suite passes, including `:integration`
-- [ ] All pre-push gates and CI pass (pending the push)
+- [x] All pre-push gates and CI pass
 
 ## Follow-ups
 

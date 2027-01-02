@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.5] - 2027-01-02
+
+Patch release. Fixes specs whose generated TLA+ was rejected by SANY and TLC because it used undeclared names. Some specs will list more names under `CONSTANTS` than before. Emitting TLA+ from a spec that uses `until/2` or `weak_until/2` now raises an error.
+
 ### Fixed (Sprint 72 — valid TLA+ for every spec)
 
 - Atoms used only in guards, invariants, properties, initial constraints, `pick` sets, collection defaults, or inside `case_of`, `record` and `except_many` are now declared as constants. They were missing from `CONSTANTS`, so TLC rejected the spec with `Unknown operator`. Names that are not values, such as the variable bound by `forall`, are no longer collected.
