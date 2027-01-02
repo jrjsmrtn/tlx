@@ -20,7 +20,7 @@ defmodule TLX.MixProject do
       package: package(),
       docs: docs(),
       usage_rules: usage_rules(),
-      dialyzer: [plt_add_apps: [:mix, :file_system]]
+      dialyzer: [plt_add_apps: [:mix, :file_system, :credo]]
     ]
   end
 
@@ -38,8 +38,8 @@ defmodule TLX.MixProject do
       {:spark, "~> 2.6"},
       {:nimble_parsec, "~> 1.4"},
       {:ex_doc, "~> 0.35", only: :dev, runtime: false},
-      {:file_system, "~> 1.0", only: [:dev, :test], runtime: false},
-      {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
+      {:file_system, "~> 1.0", optional: true, runtime: false},
+      {:credo, "~> 1.7", optional: true, runtime: false},
       {:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false},
       {:mix_audit, "~> 2.1", only: [:dev, :test], runtime: false},
       {:junit_formatter, "~> 3.4", only: :test, runtime: false},

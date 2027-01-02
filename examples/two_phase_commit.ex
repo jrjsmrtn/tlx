@@ -23,6 +23,8 @@ defmodule Examples.TwoPhaseCommit do
 
   use TLX.Spec
 
+  atoms [:init, :waiting, :working, :prepared, :commit, :abort, :committed, :aborted]
+
   # Coordinator state: :init, :waiting, :committed, :aborted
   variable :coord, :init
 

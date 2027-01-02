@@ -73,7 +73,7 @@ The collector must skip atoms that are names rather than values, such as the `:x
 
 ### Credo check
 
-`ExplicitConstants` becomes simple: report a spec that uses atom values and has no `atoms` declaration. Correctness is the compiler's job; the check only recommends opting in.
+`ExplicitConstants` (renamed `ExplicitAtoms` in Sprint 74) becomes simple: report a spec that uses atom values and has no `atoms` declaration. Correctness is the compiler's job; the check only recommends opting in.
 
 ## Alternatives considered
 

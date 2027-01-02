@@ -66,6 +66,12 @@ defmodule TLX.Emitter.Atoms do
   end
 
   @doc """
+  Returns the atoms used as values in an expression, which may be quoted source
+  code. `names` are atoms that name something in scope, so are never values.
+  """
+  def in_expression(expression, names \\ []), do: atoms(expression, MapSet.new(names))
+
+  @doc """
   Returns the constants of refined specs that this spec must also declare, so
   that `INSTANCE ... WITH` can map them to themselves. Leaves out constants that
   the spec declares, uses as a variable name, or maps explicitly.

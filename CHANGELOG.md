@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added (Sprint 74 — Credo check)
+
+- `TLX.Credo.Check.ExplicitAtoms`, an opt-in Credo check that reports specs using atoms without an `atoms` list. Credo is an optional dependency. See the how-to guide "Require Explicit Atoms with Credo".
+
+### Changed (Sprint 74)
+
+- The hand-written example specs list their atoms. The TLA+ they emit is unchanged.
+
 ### Fixed
 
 - `mix docs` no longer logs `Error loading module` messages on macOS. They came from former module names in the changelog and ADR-0008, which ExDoc tried to link.
