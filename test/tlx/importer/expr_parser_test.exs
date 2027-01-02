@@ -649,4 +649,29 @@ defmodule TLX.Importer.ExprParserTest do
       assert Macro.to_string(ast) == "cardinality(s)"
     end
   end
+
+  # In TLA+ it reaches over a comparison, but not over `/\\`.
+  describe "negation" do
+    for {text, source} <- [
+          {"~x \\in s", "not in_set(x, s)"},
+          {"~x = y", "not (x == y)"},
+          {"~x = y /\\ z", "not (x == y) and z"},
+          {"~~x = y", "not not (x == y)"},
+          {"x = ~y", "x == not y"},
+          {"(~x) = y", "(not x) == y"}
+        ] do
+      test text do
+        assert {:ok, ast} = ExprParser.parse(unquote(text))
+        assert plain(ast) == unquote(source) |> Code.string_to_quoted!() |> plain()
+      end
+    end
+
+    defp plain(ast) do
+      Macro.prewalk(ast, fn
+        {:__block__, _, [inner]} -> Macro.update_meta(inner, fn _ -> [] end)
+        {op, _, args} -> {op, [], args}
+        other -> other
+      end)
+    end
+  end
 end

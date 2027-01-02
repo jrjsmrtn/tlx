@@ -40,12 +40,20 @@ defmodule TLX.Expr do
   `{:case_of, clauses}` IR where `_` becomes the `:otherwise` sentinel.
   """
   defmacro e(body) do
-    transformed = transform_case(body)
+    transformed = body |> without_blocks() |> transform_case()
     quoted = Macro.escape(transformed)
 
     quote do
       {:expr, unquote(quoted)}
     end
+  end
+
+  # Elixir puts a block around `not x` in brackets, as in `(not x) == y`.
+  defp without_blocks(ast) do
+    Macro.prewalk(ast, fn
+      {:__block__, _, [{:not, _, _} = inner]} -> inner
+      other -> other
+    end)
   end
 
   @doc """

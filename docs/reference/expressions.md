@@ -226,15 +226,24 @@ e(domain(flags))
 
 ## Record Construction
 
-Create TLA+ records (functions with known string keys):
+A map whose keys are atoms. Read a field with `at`, and change it with `except`:
 
 ```elixir
-record(status: :idle, count: 0)
+next :msg, record(status: :idle, count: 0)
+guard e(at(msg, :status) == :idle)
+next :msg, e(except(msg, :count, at(msg, :count) + 1))
 ```
 
-| Elixir               | TLA+ output |
-| -------------------- | ----------- |
-| `record(a: 1, b: 2)` | `[a         |
+| Elixir               | TLA+ output            |
+| -------------------- | ---------------------- |
+| `record(a: 1, b: 2)` | `(a :> 1 @@ b :> 2)`   |
+| `%{a: 1, b: 2}`      | the same, as a default |
+
+The keys are atoms like any other ([ADR-0022](../adr/0022-atom-keys-are-model-values.md)), so:
+
+- a key cannot be the name of a variable, a constant, an action, an invariant or a property
+- a spec with an `atoms` list has to list its keys
+- `at(msg, "status")` does not find the key `:status`
 
 ## Multi-Key EXCEPT
 

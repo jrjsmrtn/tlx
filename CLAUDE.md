@@ -17,9 +17,9 @@ A Spark DSL for writing TLA+/PlusCal specifications, with TLA+ emission for TLC 
 
 ## Current Development Status
 
-- **Latest Release**: v0.5.13
-- **Status**: Active — 9 example specs, 1099 unit + 114 integration tests, Diátaxis docs complete
-- **Completed sprints**: 1-78 + refinement (ADR-0013 round-trip track shipped)
+- **Latest Release**: v0.5.14
+- **Status**: Active — 9 example specs, 1205 unit + 114 integration tests, Diátaxis docs complete
+- **Completed sprints**: 1-79 + refinement (ADR-0013 round-trip track shipped)
 - **Proposed sprints**: 44 (state/transition coverage tooling)
 
 ## Foundational ADRs
@@ -113,7 +113,7 @@ Key TLA+/PlusCal concepts mapped to DSL constructs:
 | Function set        | `fn_set(domain, range)`                                                       | `[domain -> range]` (emit only)                |
 | Cartesian product   | `cross(a, b)`                                                                 | `(a \X b)`                                     |
 | Function access     | `at(f, x)`, `except(f, x, v)`                                                 | `f[x]`, `[f EXCEPT ![x]=v]`                    |
-| Records             | `record(a: 1, b: 2)`                                                          | `[a \|-> 1, b \|-> 2]`                         |
+| Records             | `record(a: 1, b: 2)`                                                          | `(a :> 1 @@ b :> 2)`                           |
 | Multi-key EXCEPT    | `except_many(f, [{k1, v1}, ...])`                                             | `[f EXCEPT ![k1]=v1, ...]`                     |
 | CHOOSE              | `choose(:var, :set, expr)`                                                    | Deterministic selection                        |
 | CASE                | `case_of([{cond, val}, ...])` or `e(case x do ... end)`                       | Multi-way conditional                          |
@@ -140,6 +140,7 @@ Key TLA+/PlusCal concepts mapped to DSL constructs:
 - The `{:expr, quoted}` wrapper carries Elixir AST through Spark schema validation without interpretation
 - `nil` is a model value (ADR-0017); `TLX.Variable.has_default?` tells a `nil` default from no default
 - The simulator raises for anything it cannot run. Add a row to `test/support/verdict_specs.ex` for each new construct: the simulator and TLC must both give its verdict
+- Keys of maps and records are atoms like any other (ADR-0022): `(a :> 1)`, never `[a |-> 1]`, whose keys are strings
 - Processes (ADR-0018): `TLX.Processes.expand/1` rewrites process actions in terms of `self`, for the TLA+ emitter and the simulator. PlusCal has processes of its own, so it does not use it
 - PlusCal (ADR-0019): one macro per action in one loop, from `TLX.Emitter.PlusCal` for both syntaxes. Fairness is left out, and `PlusCal.left_out/1` says what else is
 - Brackets (ADR-0020): an operand gets them by default. A new operator needs a clause in `kind/1` of `TLX.Emitter.Format` and a case in `test/support/generated_expressions.ex`, which TLC evaluates

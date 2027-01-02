@@ -101,3 +101,8 @@ architectural:
     file: 0021-importers-refuse-what-they-cannot-hold.md
     title: "Importers Refuse What They Cannot Hold"
     status: Accepted
+
+  - id: 22
+    file: 0022-atom-keys-are-model-values.md
+    title: "Atom Keys Are Model Values"
+    status: Accepted
