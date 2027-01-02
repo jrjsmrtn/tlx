@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.16] - 2027-01-02
+
 ### Added (Sprint 44 — check running code against its spec)
 
 - `TLX.Conformance`: a test watches a `GenServer` or a `gen_statem`, and fails when it does something that its spec forbids. Values can also be recorded by hand, for LiveView and Ash. See [the guide](https://github.com/jrjsmrtn/tlx/blob/main/docs/howto/check-code-against-a-spec.md) and ADR-0023.
