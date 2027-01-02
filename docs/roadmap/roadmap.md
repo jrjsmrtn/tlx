@@ -248,9 +248,11 @@ Sprint 16 — Proper parsers and AST-based code gen:
 
 ## Proposed Sprints
 
-| Sprint | Phase   | Plan                                                                     |
-| ------ | ------- | ------------------------------------------------------------------------ |
-| 44     | Tooling | State/transition coverage — verify ExUnit tests exercise all spec states |
+| Sprint | Phase                      | Plan                                                                     |
+| ------ | -------------------------- | ------------------------------------------------------------------------ |
+| 75     | Model Checking Correctness | Wrong results from the simulator, defaults, `nil` and `pick` sets        |
+| 76     | Model Checking Correctness | Processes in the TLA+ emitter and the simulator                          |
+| 44     | Tooling                    | State/transition coverage — verify ExUnit tests exercise all spec states |
 
 ### Sprint 44: State/Transition Coverage
 
