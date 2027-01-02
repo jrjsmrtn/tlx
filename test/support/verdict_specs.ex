@@ -119,11 +119,37 @@ defmodule TLX.VerdictSpecs do
      []},
     {:ProcForms, :holds,
      "variable :z, 0\nprocess :worker do\n set [1, 2]\n variable :c, 1\n variable :m, nil\n action :fill do\n guard(e(m == nil))\n next :m, fn_of(:q, set_of([1, 2]), 0)\n end\n action :go do\n guard(e(m != nil and c == 1 and exists(:q, [1, 2], q == self)))\n next :c, e(if c == 1, do: c + 1, else: 9)\n next :m, except(:m, e(self), e(c))\n end\nend\ninvariant :safe, forall(:p, [1, 2], e(at(c, p) <= 2 and (at(c, p) == 1 or at(at(m, p), p) == 1)))",
+     []},
+    {:Once, :violated,
+     "variable :x, 0\naction :inc do\n guard(e(x < 5))\n next :x, e(x + 1)\nend\ninvariant :safe, e(x < 3)",
+     []},
+    {:Swap, :holds,
+     "variable :a, 1\nvariable :b, 2\naction :swap do\n next :a, e(b)\n next :b, e(a)\nend\naction :keep do\n next :a, e(a)\nend\ninvariant :safe, e(a != b)",
+     []},
+    {:Toggle, :holds,
+     "variable :s, :a1\naction :go do\n guard(e(s == :a1))\n next :s, :b1\nend\naction :back do\n guard(e(s == :b1))\n next :s, :a1\nend\ninvariant :safe, e(s != :c1)",
+     []},
+    {:ProcSwap, :holds,
+     "variable :z, 0\nprocess :worker do\n set [1, 2]\n variable :a, 1\n variable :b, 2\n action :swap do\n next :a, e(b)\n next :b, e(a)\n end\nend\ninvariant :safe, forall(:p, [1, 2], e(at(a, p) != at(b, p)))",
+     []},
+    {:ProcMain, :violated,
+     "variable :n, 0\nprocess :main do\n set [1, 2]\n variable :c, 0\n action :step do\n guard(e(c < 1))\n next :c, e(c + 1)\n end\nend\naction :tick do\n guard(e(n < 2))\n next :n, e(n + 1)\nend\ninvariant :safe, e(n < 2 or at(c, 1) == 0)",
+     []},
+    {:NameClash, :violated,
+     "variable :main, 0\naction :main_ do\n guard(e(main < 3))\n next :main, e(main + 1)\nend\ninvariant :safe, e(main < 3)",
+     []},
+    {:NoActions, :holds, "variable :x, 0\ninvariant :safe, e(x == 0)", []}
+  ]
+
+  # The simulator refuses `initial`, so only TLC gives these answers.
+  @tlc_rows [
+    {:InitialSet, :violated,
+     "variable :x, type: :integer\nvariable :y, 0\ninitial do\n constraint e(in_set(x, set_of([1, 2])))\nend\naction :go do\n guard(e(y == 0))\n next :y, e(x)\nend\ninvariant :safe, e(y != 2)",
      []}
   ]
 
   specs =
-    for {name, verdict, body, constants} <- @rows do
+    for {name, verdict, body, constants} <- @rows ++ @tlc_rows do
       module = Module.concat(__MODULE__, name)
       contents = Code.string_to_quoted!("use TLX.Spec\n" <> body)
       Module.create(module, contents, Macro.Env.location(__ENV__))
@@ -132,6 +158,9 @@ defmodule TLX.VerdictSpecs do
 
   @specs specs
 
-  @doc "Returns `{module, verdict, constants}` for each spec."
-  def all, do: @specs
+  @doc "Returns `{module, verdict, constants}` for each spec that the simulator can run."
+  def all, do: Enum.take(@specs, length(@rows))
+
+  @doc "Returns the same for each spec that TLC can check, which is all of them."
+  def for_tlc, do: @specs
 end

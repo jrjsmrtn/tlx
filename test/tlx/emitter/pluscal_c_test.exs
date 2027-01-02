@@ -66,10 +66,10 @@ defmodule TLX.Emitter.PlusCalCTest do
     end
   end
 
-  test "raises for a spec with processes" do
-    assert_raise ArgumentError, ~r/does not support processes yet \(process :worker/, fn ->
-      PlusCalC.emit(MutexSpec)
-    end
+  test "writes a process with its own variables" do
+    output = PlusCalC.emit(MutexSpec)
+    assert output =~ ~r/process \(worker \\in procs\)\nvariables\n    local_state = idle;?\n\{/
+    assert output =~ "worker_loop:"
   end
 
   describe "PlusCal emission" do
@@ -88,11 +88,11 @@ defmodule TLX.Emitter.PlusCalCTest do
       assert output =~ "===="
     end
 
-    test "emits labels from action names" do
+    test "emits a macro for each action, and calls it" do
       output = PlusCalC.emit(Counter)
 
-      assert output =~ "increment:"
-      assert output =~ "reset:"
+      assert output =~ "macro increment() {"
+      assert output =~ "reset();"
     end
 
     test "emits await from guards" do
@@ -111,12 +111,12 @@ defmodule TLX.Emitter.PlusCalCTest do
     test "emits either/or for branched actions" do
       output = PlusCalC.emit(Provisioner)
 
-      assert output =~ "provision:"
-      assert output =~ ~s(await state = "reachable";)
+      assert output =~ "macro provision() {"
+      assert output =~ ~s(await state = reachable;)
       assert output =~ "either {"
-      assert output =~ ~s(state := "provisioned";)
+      assert output =~ ~s(state := provisioned;)
       assert output =~ "or {"
-      assert output =~ ~s(state := "degraded";)
+      assert output =~ ~s(state := degraded;)
     end
 
     test "emits invariants after algorithm block" do

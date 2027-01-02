@@ -22,30 +22,35 @@ defmodule TLX.Importer.Codegen do
     * `:invariants` — list of `%{name, expr}` maps
     * `:not_imported` — (optional) list of texts to report in comments
     * `:processes` — (optional) list of `%{name, set, actions, variables}` maps
+    * `:initial` — (optional) list of `%{expr, ast}` maps, for `initial` constraints
+
+  An action can have `:branches` and `:picks`.
   """
   def to_tlx(parsed) do
     parsed = restore_constant_atoms(parsed)
-    module_name = parsed.module_name || "ImportedSpec"
-    defaults = parse_init_defaults(parsed[:init] || [])
 
-    parts =
-      [
-        "import TLX\n",
-        "defspec #{name!(module_name)} do",
-        emit_variables(parsed[:variables] || [], defaults),
-        emit_constants(parsed[:constants] || []),
-        emit_processes(parsed[:processes] || []),
-        emit_actions(parsed[:actions] || []),
-        emit_invariants(parsed[:invariants] || []),
-        emit_properties(parsed[:properties] || []),
-        emit_not_imported(parsed[:not_imported]),
-        "end"
-      ]
-      |> List.flatten()
-      |> Enum.reject(&is_nil/1)
-      |> Enum.join("\n")
+    ["import TLX\n", "defspec #{name!(parsed.module_name || "ImportedSpec")} do"]
+    |> Enum.concat(sections(parsed))
+    |> Enum.concat(["end"])
+    |> List.flatten()
+    |> Enum.reject(&is_nil/1)
+    |> Enum.join("\n")
+    |> format_source()
+  end
 
-    format_source(parts)
+  defp sections(parsed) do
+    items = fn key -> parsed[key] || [] end
+
+    [
+      emit_variables(items.(:variables), parse_init_defaults(items.(:init))),
+      emit_constants(items.(:constants)),
+      emit_initial(items.(:initial)),
+      emit_processes(items.(:processes)),
+      emit_actions(items.(:actions)),
+      emit_invariants(items.(:invariants)),
+      emit_properties(items.(:properties)),
+      emit_not_imported(items.(:not_imported))
+    ]
   end
 
   # Sprint 66 — walk every attached AST and replace bare-identifier nodes
@@ -61,18 +66,29 @@ defmodule TLX.Importer.Codegen do
       parsed
       |> Map.update(:invariants, [], &Enum.map(&1, fn i -> update_ast(i, constants) end))
       |> Map.update(:properties, [], &Enum.map(&1, fn p -> update_ast(p, constants) end))
-      |> Map.update(:actions, [], fn actions ->
-        Enum.map(actions, &restore_action_atoms(&1, constants))
-      end)
+      |> Map.update(:initial, [], &Enum.map(&1, fn i -> update_ast(i, constants) end))
+      |> Map.update(:actions, [], &restore_actions_atoms(&1, constants))
+      |> Map.update(:processes, [], &restore_process_atoms(&1, constants))
     end
   end
 
+  defp restore_process_atoms(processes, constants) do
+    for process <- processes,
+        do: Map.update!(process, :actions, &restore_actions_atoms(&1, constants))
+  end
+
+  defp restore_actions_atoms(actions, constants),
+    do: Enum.map(actions, &restore_action_atoms(&1, constants))
+
+  # Also for a branch, which has the same guard and transitions
   defp restore_action_atoms(action, constants) do
     action
     |> update_guard_ast(constants)
     |> Map.update(:transitions, [], fn trans ->
       Enum.map(trans, &update_ast(&1, constants))
     end)
+    |> Map.update(:picks, [], &Enum.map(&1, fn pick -> update_ast(pick, constants) end))
+    |> Map.update(:branches, [], &restore_actions_atoms(&1, constants))
   end
 
   defp update_ast(%{ast: ast} = item, constants) when not is_nil(ast) do
@@ -500,17 +516,39 @@ defmodule TLX.Importer.Codegen do
         "    variable :#{name!(v[:name])}#{default}"
       end)
 
-    set_str = proc[:set] || "unknown"
-
     [
       "  process :#{name!(proc.name)} do",
-      "    set :#{name!(set_str)}",
+      "    " <> set_line(proc),
       if(vars != "", do: vars, else: nil),
       actions,
       "  end"
     ]
     |> Enum.reject(&is_nil/1)
     |> Enum.join("\n")
+  end
+
+  defp set_line(process) do
+    case process[:set_ast] do
+      nil -> "set :#{name!(process[:set] || "unknown")}"
+      ast -> "set #{set_argument(ast)}"
+    end
+  end
+
+  # A name is a constant or a variable. `e(...)` quotes anything else.
+  defp set_argument({name, [], nil}), do: ":#{name!(Atom.to_string(name))}"
+  defp set_argument(name) when is_atom(name), do: ":#{name!(Atom.to_string(name))}"
+  defp set_argument(ast), do: "e(#{Macro.to_string(ast)})"
+
+  defp emit_initial([]), do: nil
+
+  defp emit_initial(constraints) do
+    lines =
+      Enum.map(constraints, fn
+        %{ast: nil, expr: text} -> "    " <> not_imported("initial constraint", text)
+        %{ast: ast} -> "    constraint e(#{Macro.to_string(ast)})"
+      end)
+
+    Enum.join(["  initial do" | lines] ++ ["  end\n"], "\n")
   end
 
   defp emit_process_actions(actions) do
@@ -535,11 +573,45 @@ defmodule TLX.Importer.Codegen do
     lines =
       ["#{indent}action :#{name!(name)} do"] ++
         emit_guard("await", action, inner) ++
-        Enum.map(Map.get(action, :transitions, []), &emit_transition(&1, indent)) ++
+        emit_transitions(action, indent) ++
         Enum.map(Map.get(action, :branches, []), &emit_branch(&1, inner)) ++
         ["#{indent}end"]
 
     Enum.join(lines, "\n")
+  end
+
+  # TLX nests the picks of an action, so the last one sees the values of the others.
+  defp emit_transitions(action, indent) do
+    transitions = Map.get(action, :transitions, [])
+
+    case Map.get(action, :picks, []) do
+      [] ->
+        Enum.map(transitions, &emit_transition(&1, indent))
+
+      picks ->
+        {last, others} = List.pop_at(picks, -1)
+
+        Enum.map(others, &emit_pick(&1, [], indent <> "  ")) ++
+          [emit_pick(last, transitions, indent <> "  ")]
+    end
+  end
+
+  defp emit_pick(%{name: name, ast: nil, expr: text}, transitions, indent) do
+    lines = [indent <> not_imported("choice of #{name!(name)}", text)]
+
+    Enum.join(
+      lines ++ Enum.map(transitions, &emit_transition(&1, String.slice(indent, 2..-1//1))),
+      "\n"
+    )
+  end
+
+  defp emit_pick(%{name: name, ast: ast}, transitions, indent) do
+    lines = Enum.map(transitions, &emit_transition(&1, indent))
+
+    Enum.join(
+      ["#{indent}pick :#{name!(name)}, #{set_argument(ast)} do"] ++ lines ++ ["#{indent}end"],
+      "\n"
+    )
   end
 
   defp emit_branch(branch, indent) do
@@ -666,8 +738,6 @@ defmodule TLX.Importer.Codegen do
       :error -> not_imported(what, text)
     end
   end
-
-  defp emit_not_imported(nil), do: []
 
   defp emit_not_imported(texts),
     do: Enum.map(texts, &("  " <> not_imported("definition", &1)))

@@ -99,11 +99,11 @@ defmodule TLX.Emitter.PlusCalPTest do
       assert output =~ "x = 0"
     end
 
-    test "emits labels from action names" do
+    test "emits a macro for each action, and calls it" do
       output = PlusCalP.emit(Counter)
 
-      assert output =~ "increment:"
-      assert output =~ "reset:"
+      assert output =~ "macro increment() begin"
+      assert output =~ "reset();"
     end
 
     test "emits await from guards" do
@@ -130,19 +130,19 @@ defmodule TLX.Emitter.PlusCalPTest do
     test "emits either/or with end either" do
       output = PlusCalP.emit(Provisioner)
 
-      assert output =~ "provision:"
-      assert output =~ ~s(await state = "reachable";)
+      assert output =~ "macro provision() begin"
+      assert output =~ ~s(await state = reachable;)
       assert output =~ "either"
-      assert output =~ ~s(state := "provisioned";)
+      assert output =~ ~s(state := provisioned;)
       assert output =~ "or"
-      assert output =~ ~s(state := "degraded";)
+      assert output =~ ~s(state := degraded;)
       assert output =~ "end either;"
     end
   end
 
-  test "raises for a spec with processes" do
-    assert_raise ArgumentError, ~r/does not support processes yet \(process :worker/, fn ->
-      PlusCalP.emit(MutexSpec)
-    end
+  test "writes a process with its own variables" do
+    output = PlusCalP.emit(MutexSpec)
+    assert output =~ ~r/process worker \\in procs\nvariables\n    local_state = idle;?\nbegin/
+    assert output =~ "worker_loop:"
   end
 end

@@ -31,41 +31,15 @@ defmodule TLX.Emitter.AtomConsistencyTest do
   end
 
   describe "atom representation consistency" do
-    test "PlusCal-C type_ok uses same format as actions" do
-      output = PlusCalC.emit(AtomSpec)
-
-      # Actions use quoted strings
-      assert output =~ ~s(mode = "normal")
-      assert output =~ ~s(mode := "standby")
-
-      # type_ok invariant must also use quoted strings
-      assert output =~ ~s("normal")
-      assert output =~ ~s("standby")
-      assert output =~ ~s("autonomous")
-
-      # Must NOT contain bare atom constants in invariants
-      type_ok_line =
-        output
-        |> String.split("\n")
-        |> Enum.find(&String.starts_with?(&1, "type_ok"))
-
-      assert type_ok_line =~ ~s("normal")
-      refute type_ok_line =~ ~r/\{[^"]*\bnormal\b[^"]*\}/
-    end
-
-    test "PlusCal-P type_ok uses same format as actions" do
-      output = PlusCalP.emit(AtomSpec)
-
-      assert output =~ ~s(mode = "normal")
-
-      type_ok_line =
-        output
-        |> String.split("\n")
-        |> Enum.find(&String.starts_with?(&1, "type_ok"))
-
-      assert type_ok_line =~ ~s("normal")
-      assert type_ok_line =~ ~s("standby")
-      assert type_ok_line =~ ~s("autonomous")
+    test "PlusCal writes atoms as TLA+ does, in every place" do
+      for emitter <- [PlusCalC, PlusCalP] do
+        output = emitter.emit(AtomSpec)
+        assert output =~ "CONSTANTS autonomous, normal, standby\n"
+        assert output =~ "await mode = normal;"
+        assert output =~ "mode := standby;"
+        assert output =~ ~r/^type_ok == .*{autonomous, normal, standby}/m
+        assert output =~ ~r/^valid_mode == .*mode = normal/m
+      end
     end
 
     test "TLA+ type_ok uses same format as actions (bare constants)" do
@@ -84,19 +58,6 @@ defmodule TLX.Emitter.AtomConsistencyTest do
       assert type_ok_line =~ "{autonomous, normal, standby}"
       refute type_ok_line =~ ~s("normal")
     end
-
-    test "user invariant atoms match action atoms in PlusCal-C" do
-      output = PlusCalC.emit(AtomSpec)
-
-      valid_line =
-        output
-        |> String.split("\n")
-        |> Enum.find(&String.starts_with?(&1, "valid_mode"))
-
-      assert valid_line =~ ~s("normal")
-      assert valid_line =~ ~s("standby")
-      assert valid_line =~ ~s("autonomous")
-    end
   end
 
   describe "property: every atom has consistent representation within each emitter" do
@@ -104,8 +65,8 @@ defmodule TLX.Emitter.AtomConsistencyTest do
     # must use the same format (quoted or bare). No mixing within one emitter.
 
     @emitters [
-      {"PlusCalC", &PlusCalC.emit/1, :quoted},
-      {"PlusCalP", &PlusCalP.emit/1, :quoted},
+      {"PlusCalC", &PlusCalC.emit/1, :unquoted},
+      {"PlusCalP", &PlusCalP.emit/1, :unquoted},
       {"TLA+", &TLA.emit/1, :unquoted}
     ]
 
