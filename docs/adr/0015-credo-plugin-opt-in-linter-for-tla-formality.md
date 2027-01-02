@@ -4,7 +4,7 @@ Date: 2026-04-26
 
 ## Status
 
-Accepted, amended 2027-01-02: `NestingDepth` withdrawn (see [Amendment](#amendment-2027-01-02-nestingdepth-withdrawn))
+Accepted, amended 2027-01-02: `NestingDepth` withdrawn (see [Amendment](#amendment-2027-01-02-nestingdepth-withdrawn)) and the check renamed (see [second amendment](#amendment-2027-01-02-explicitatoms))
 
 ## Context
 
@@ -62,6 +62,17 @@ A third check, identifier naming conventions (mapping Elixir atom case to idioma
 The initial check set also listed `TLX.Credo.Check.NestingDepth`, to flag nesting of three levels or more because it was thought to trigger a `FunctionClauseError` warning in Spark. That was a wrong diagnosis, which the Context section above still reflects. The warning came from a bug in `TLX.Verifiers.TransitionTargets` that affected every spec with a process, at any depth. Sprint 71 fixed it, so there is nothing left to lint.
 
 The packaging, discovery, default state and categorization decisions are unchanged.
+
+## Amendment (2027-01-02): ExplicitAtoms
+
+Implemented in Sprint 74. Testing the design in a separate project changed four points:
+
+- **Name.** The check is `TLX.Credo.Check.ExplicitAtoms`, not `ExplicitConstants`. It recommends the `atoms` declaration of ADR-0016, which did not exist when this ADR was written.
+- **Source only.** `mix credo` does not compile the project, so the check cannot inspect compiled specs. It reads the source and applies the expression rules of `TLX.Emitter.Atoms`.
+- **Registration.** Use `extra: [...]`. The `enabled: [...]` form shown under Discovery replaces all of Credo's default checks.
+- **Selection.** `mix credo --only readability` does not include the check, contrary to the Consequences below: `--only` matches module names. Use `--checks-with-tag tlx`.
+
+Credo is an optional dependency, as the Consequences suggest. `file_system` became optional too, because Credo needs it in every environment.
 
 ## Consequences
 

@@ -26,6 +26,8 @@ defmodule Examples.RaftLeader do
 
   use TLX.Spec
 
+  atoms [:follower, :candidate, :leader]
+
   # Node roles: :follower, :candidate, :leader
   variable :role1, :follower
   variable :role2, :follower
