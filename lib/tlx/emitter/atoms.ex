@@ -78,7 +78,7 @@ defmodule TLX.Emitter.Atoms do
 
   # --- Variable defaults: plain Elixir terms ---
 
-  defp default_atoms(value) when is_atom(value), do: value_atom(value, MapSet.new())
+  defp default_atoms(value) when is_atom(value), do: value_atom(value)
   defp default_atoms(value) when is_list(value), do: Enum.flat_map(value, &default_atoms/1)
 
   defp default_atoms(%MapSet{} = value),
@@ -95,7 +95,10 @@ defmodule TLX.Emitter.Atoms do
   # the names in scope, which are never values.
 
   defp atoms({:expr, ast}, names), do: atoms(ast, names)
-  defp atoms(value, names) when is_atom(value), do: value_atom(value, names)
+
+  defp atoms(value, names) when is_atom(value),
+    do: if(MapSet.member?(names, value), do: [], else: value_atom(value))
+
   defp atoms(list, names) when is_list(list), do: Enum.flat_map(list, &atoms(&1, names))
 
   # Quoted variable reference, such as `x` in e(x > 0)
@@ -148,6 +151,6 @@ defmodule TLX.Emitter.Atoms do
   defp pair_atoms(pairs, names),
     do: Enum.flat_map(pairs, fn {left, right} -> atoms(left, names) ++ atoms(right, names) end)
 
-  defp value_atom(value, _names) when value in @not_values, do: []
-  defp value_atom(value, names), do: if(MapSet.member?(names, value), do: [], else: [value])
+  defp value_atom(value) when value in @not_values, do: []
+  defp value_atom(value), do: [value]
 end
