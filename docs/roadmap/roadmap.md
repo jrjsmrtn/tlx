@@ -250,10 +250,10 @@ Sprint 16 — Proper parsers and AST-based code gen:
 
 ## Proposed Sprints
 
-| Sprint | Phase                      | Plan                                                                     |
-| ------ | -------------------------- | ------------------------------------------------------------------------ |
-| 77     | Model Checking Correctness | PlusCal: processes, false deadlocks, simultaneous assignment             |
-| 44     | Tooling                    | State/transition coverage — verify ExUnit tests exercise all spec states |
+| Sprint | Phase                      | Plan                                                                                      |
+| ------ | -------------------------- | ----------------------------------------------------------------------------------------- |
+| 77     | Model Checking Correctness | PlusCal: importer regression (v0.5.10), then the same answers as TLA+, processes included |
+| 44     | Tooling                    | State/transition coverage — verify ExUnit tests exercise all spec states                  |
 
 ### Sprint 44: State/Transition Coverage
 
