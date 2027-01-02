@@ -9,6 +9,7 @@ defmodule TLX.Emitter.Elixir do
   """
 
   alias Spark.Dsl.Extension
+  alias TLX.Emitter.Atoms
   alias TLX.Emitter.Format
 
   @symbols Format.elixir_symbols()
@@ -27,10 +28,11 @@ defmodule TLX.Emitter.Elixir do
       "defmodule #{module_name} do",
       "  use TLX.Spec",
       "",
+      emit_atoms(Atoms.declared(module)),
       emit_variables(variables),
       emit_constants(constants),
       emit_actions(actions, 1),
-      emit_invariants(invariants),
+      invariants |> Enum.reject(&generated?/1) |> emit_invariants(),
       emit_processes(processes),
       emit_properties(properties),
       "end"
@@ -38,6 +40,15 @@ defmodule TLX.Emitter.Elixir do
     |> Enum.reject(&is_nil/1)
     |> Enum.join("\n")
   end
+
+  # TypeOK invariants added by TLX.Transformers.TypeOK. They have no Elixir
+  # syntax, and compiling the output generates them again.
+  defp generated?(%{expr: {:member, _, _}}), do: true
+  defp generated?(%{expr: {:and_members, _}}), do: true
+  defp generated?(_invariant), do: false
+
+  defp emit_atoms(nil), do: nil
+  defp emit_atoms(atoms), do: indent(1, "atoms #{inspect(atoms, limit: :infinity)}") <> "\n"
 
   defp emit_variables([]), do: nil
 
@@ -55,7 +66,10 @@ defmodule TLX.Emitter.Elixir do
   defp emit_constants([]), do: nil
 
   defp emit_constants(constants) do
-    Enum.map_join(constants, "\n", fn c -> indent(1, "constant :#{c.name}") end) <> "\n"
+    Enum.map_join(constants, "\n", fn c ->
+      value = if c.value != nil, do: ", #{inspect(c.value)}", else: ""
+      indent(1, "constant :#{c.name}#{value}")
+    end) <> "\n"
   end
 
   defp emit_actions([], _depth), do: nil

@@ -19,42 +19,94 @@ defmodule TLX.Emitter.Atoms do
   @not_values [nil, true, false, :otherwise]
 
   @doc """
-  Returns a sorted list of atom names used as values in the spec.
+  Returns the sorted atoms to declare as model values: those the spec uses, those
+  it lists in `atoms`, and those of the specs it refines.
 
-  Excludes `true`, `false`, `nil`, and atoms that name a declared constant or
-  variable.
+  Excludes `true`, `false`, `nil`, and atoms that name a constant or variable.
   """
   def collect(module) do
-    variables = Extension.get_entities(module, [:variables])
-    actions = Extension.get_entities(module, [:actions])
-    processes = Extension.get_entities(module, [:processes])
-    constants = Extension.get_entities(module, [:constants])
-    refinements = Extension.get_entities(module, [:refinements])
+    names = constant_names(module) ++ variable_names(module)
+    inherited_constants = Enum.map(inherited_constants(module), & &1.name)
 
+    # The abstract spec's atoms are needed for INSTANCE WITH identity mappings.
+    abstract = module |> refinements() |> Enum.flat_map(&collect(&1.module))
+
+    (used(module) ++ (declared(module) || []) ++ abstract)
+    |> Enum.reject(&(&1 in names or &1 in inherited_constants))
+    |> Enum.uniq()
+    |> Enum.sort()
+  end
+
+  @doc "Returns the `atoms` list of a spec, or `nil` when it has none."
+  def declared(spec), do: Extension.get_opt(spec, [:spec_config], :atoms, nil)
+
+  @doc """
+  Returns the sorted atoms a spec itself uses as values, without those of the
+  specs it refines. Accepts a module or a Spark DSL state.
+  """
+  def used(spec) do
+    actions = Extension.get_entities(spec, [:actions])
+    processes = Extension.get_entities(spec, [:processes])
     all_actions = actions ++ Enum.flat_map(processes, & &1.actions)
-    all_variables = variables ++ Enum.flat_map(processes, & &1.variables)
+    names = MapSet.new(constant_names(spec) ++ variable_names(spec))
 
     expressions =
       Enum.flat_map(all_actions, &action_expressions/1) ++
-        Enum.map(Extension.get_entities(module, [:initial]), & &1.expr) ++
-        Enum.map(Extension.get_entities(module, [:invariants]), & &1.expr) ++
-        Enum.map(Extension.get_entities(module, [:properties]), & &1.expr) ++
-        Enum.flat_map(refinements, fn ref -> Enum.map(ref.mappings, & &1.expr) end)
+        Enum.map(Extension.get_entities(spec, [:initial]), & &1.expr) ++
+        Enum.map(Extension.get_entities(spec, [:invariants]), & &1.expr) ++
+        Enum.map(Extension.get_entities(spec, [:properties]), & &1.expr) ++
+        Enum.flat_map(refinements(spec), fn ref -> Enum.map(ref.mappings, & &1.expr) end)
 
-    names = MapSet.new(Enum.map(constants, & &1.name) ++ Enum.map(all_variables, & &1.name))
+    defaults = Enum.flat_map(all_variables(spec), &default_atoms(&1.default))
 
-    used =
-      Enum.flat_map(all_variables, &default_atoms(&1.default)) ++
-        Enum.flat_map(expressions, &atoms(&1, names))
-
-    # The abstract spec's atoms are needed for INSTANCE WITH identity mappings.
-    abstract = Enum.flat_map(refinements, &collect(&1.module))
-
-    (used ++ abstract)
+    (defaults ++ Enum.flat_map(expressions, &atoms(&1, names)))
     |> Enum.reject(&MapSet.member?(names, &1))
     |> Enum.uniq()
     |> Enum.sort()
   end
+
+  @doc """
+  Returns the constants of refined specs that this spec must also declare, so
+  that `INSTANCE ... WITH` can map them to themselves. Leaves out constants that
+  the spec declares, uses as a variable name, or maps explicitly.
+  """
+  def inherited_constants(spec) do
+    own = constant_names(spec) ++ variable_names(spec)
+
+    spec
+    |> refinements()
+    |> Enum.flat_map(fn ref ->
+      mapped = Enum.map(ref.mappings, & &1.variable)
+      constants = Extension.get_entities(ref.module, [:constants])
+      Enum.reject(constants ++ inherited_constants(ref.module), &(&1.name in mapped))
+    end)
+    |> Enum.reject(&(&1.name in own))
+    |> Enum.uniq_by(& &1.name)
+  end
+
+  @doc """
+  Returns every name a spec receives from the specs it refines. Safe to call
+  while the spec is compiling.
+  """
+  def inherited_names(spec) do
+    Enum.each(refinements(spec), &Code.ensure_compiled!(&1.module))
+
+    Enum.map(inherited_constants(spec), & &1.name) ++
+      Enum.flat_map(refinements(spec), &collect(&1.module))
+  end
+
+  @doc "Returns the names of the constants a spec declares."
+  def constant_names(spec), do: Enum.map(Extension.get_entities(spec, [:constants]), & &1.name)
+
+  @doc "Returns the names of a spec's variables, including those of its processes."
+  def variable_names(spec), do: Enum.map(all_variables(spec), & &1.name)
+
+  defp all_variables(spec) do
+    Extension.get_entities(spec, [:variables]) ++
+      Enum.flat_map(Extension.get_entities(spec, [:processes]), & &1.variables)
+  end
+
+  defp refinements(spec), do: Extension.get_entities(spec, [:refinements])
 
   defp action_expressions(action) do
     [action.guard] ++

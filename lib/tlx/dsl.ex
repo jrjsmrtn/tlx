@@ -200,6 +200,15 @@ defmodule TLX.Dsl do
         default: [],
         doc:
           "Additional TLA+ modules to extend (e.g., `[:Sequences, :Bags]`). Integers and FiniteSets are always included."
+      ],
+      atoms: [
+        type: {:list, :atom},
+        doc: """
+        The atoms this spec uses as values, such as its state names. Optional.
+        When given, the list is closed: using an atom that is neither listed
+        nor declared with `constant` is a compile error, which catches
+        misspelled names. Without it, atoms are derived from the spec.
+        """
       ]
     ]
   }
@@ -355,7 +364,7 @@ defmodule TLX.Dsl do
       @properties,
       @refinements
     ],
-    transformers: [TLX.Transformers.TypeOK],
+    transformers: [TLX.Transformers.ClosedAtoms, TLX.Transformers.TypeOK],
     verifiers: [TLX.Verifiers.TransitionTargets, TLX.Verifiers.EmptyAction]
 
   @doc false

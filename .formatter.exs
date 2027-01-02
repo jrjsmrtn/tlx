@@ -5,6 +5,7 @@
 spark_locals_without_parens = [
   action: 1,
   action: 2,
+  atoms: 1,
   branch: 1,
   branch: 2,
   constant: 1,

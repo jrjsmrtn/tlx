@@ -13,6 +13,9 @@ TLX is a Spark DSL for writing TLA+/PlusCal specifications in Elixir with TLC mo
   spec compares against the constant or does arithmetic on it — TLC can neither
   order nor add a model value. Override at check time with
   `mix tlx.check Spec --constant 'name=value'`.
+- Atoms: `atoms [:idle, :active]` optionally lists the atoms used as values. When
+  present it is closed: an unlisted atom is a compile error. Prefer it in specs
+  you keep, because a misspelled atom otherwise becomes a new state silently
 - Actions: `action :name do guard(...); next :var, value end`
 - Branches: `branch :name do ... end` inside actions for non-deterministic choice
 - Pick: `pick :var, :set do ... end` for non-deterministic selection from sets
@@ -121,5 +124,5 @@ mix usage_rules.search_docs "refinement" -p tlx
 - Use separate variables for sub-states (e.g., `:maintenance_op` alongside `:state`)
 - Keep model values small for TLC (e.g., `max_concurrent = 2`)
 - Empty branches cause TLC errors — always set all variables in every branch
-- Atom values are auto-declared as TLA+ CONSTANTS
+- Atom values are auto-declared as TLA+ CONSTANTS, unless `atoms` lists them
 - Start with OTP patterns for initial verification, switch to defspec when you need branches/properties/refinement
