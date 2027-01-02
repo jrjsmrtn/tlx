@@ -40,3 +40,6 @@ examples/*.png
 # Claude Code local files
 CLAUDE.local.md
 
+
+# macOS Finder metadata
+.DS_Store

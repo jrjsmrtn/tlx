@@ -61,3 +61,13 @@ architectural:
     file: 0013-importer-scope-lossless-for-tlx-output.md
     title: "Importer Scope: Lossless for TLX-Emitted Output, Best-Effort for Hand-Written"
     status: Accepted
+
+  - id: 14
+    file: 0014-layered-strictness-permissive-dsl-validating-emitter-prescriptive-linter.md
+    title: "Layered Strictness: Permissive DSL, Validating Emitter, Prescriptive Linter"
+    status: Accepted
+
+  - id: 15
+    file: 0015-credo-plugin-opt-in-linter-for-tla-formality.md
+    title: "Credo Plugin: Opt-In Linter for TLA+ Formality"
+    status: Accepted
