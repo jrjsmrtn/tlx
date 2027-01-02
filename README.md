@@ -106,6 +106,7 @@ Published on [Hex](https://hex.pm/packages/tlx). Active development, contributio
 - [Roadmap](docs/roadmap/roadmap.md)
 - [Architecture Decision Records](docs/adr/0001-record-architecture-decisions.md)
 - [Getting Started](docs/tutorials/getting-started.md)
+- [Upgrade from 0.5.7](docs/howto/upgrade-from-0.5.7.md)
 
 ## License
 
