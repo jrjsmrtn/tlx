@@ -10,21 +10,36 @@ pre-commit:
       run: dprint check
       glob: "*.md"
 
+# Whole-project checks must run on every push. lefthook skips a pre-push job
+# whose `run` has no files template whenever {push_files} is empty (upstream
+# PR #448, issue #554): on a push of a commit that changes no files, and on a
+# push to a second remote right after the first, since push files are diffed
+# against @{push}. A job is exempt when a template in `run` yields files
+# (build_command.go), so each job lists this always-tracked config file via
+# `files:` and references {files} after `#`, where the shell drops it.
+# Verified on lefthook 2.1.12 and 2.1.16, 2026-10-03. Jobs with a `glob` keep
+# the skip deliberately: they check only matching files.
 pre-push:
   parallel: true
   commands:
     compile:
-      run: mix compile --warnings-as-errors
+      files: git ls-files .lefthook.yml
+      run: "mix compile --warnings-as-errors # {files}"
     credo:
       run: mix credo --strict
       glob: "*.{ex,exs}"
     test:
-      run: mix test --exclude slow --exclude integration
+      files: git ls-files .lefthook.yml
+      run: "mix test --exclude slow --exclude integration # {files}"
     dialyzer:
-      run: mix dialyzer
+      files: git ls-files .lefthook.yml
+      run: "mix dialyzer # {files}"
     deps-audit:
-      run: mix deps.audit
+      files: git ls-files .lefthook.yml
+      run: "mix deps.audit # {files}"
     hex-audit:
-      run: mix hex.audit
+      files: git ls-files .lefthook.yml
+      run: "mix hex.audit # {files}"
     docs:
-      run: mix docs
+      files: git ls-files .lefthook.yml
+      run: "mix docs # {files}"
