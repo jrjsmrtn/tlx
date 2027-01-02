@@ -84,6 +84,10 @@ defmodule TLX.MixProject do
   defp docs do
     [
       main: "TLX",
+      # The changelog and ADR-0008 mention modules by former names. On a
+      # case-insensitive file system, looking up `Tlx.Info` opens the file of
+      # `TLX.Info`, and the Erlang VM logs an error for each one.
+      skip_code_autolink_to: &(&1 =~ ~r/^(Tlx|Mix\.Tasks\.TLX)\b/),
       extras:
         [
           "README.md",

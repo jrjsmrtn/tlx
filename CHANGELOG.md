@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `mix docs` no longer logs `Error loading module` messages on macOS. They came from former module names in the changelog and ADR-0008, which ExDoc tried to link.
+
 ## [0.5.6] - 2027-01-02
 
 Adds the optional `atoms` declaration, which turns a misspelled atom into a compile error. Specs without it behave as before.

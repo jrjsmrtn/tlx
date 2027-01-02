@@ -36,4 +36,4 @@ This creates a naming inconsistency between task modules and library modules, bu
 **Negative**:
 
 - `Mix.Tasks.Tlx.*` looks inconsistent alongside `TLX.*` in the codebase
-- Spark/ex_doc still tries to load `Elixir.Tlx.*` modules (inferred from the `:tlx` app name) causing non-fatal beam loading errors during `mix docs`
+- Documents that mention the former names (`Tlx.*`, `Mix.Tasks.TLX.*`) made ExDoc look those modules up, which logged non-fatal beam loading errors during `mix docs` on case-insensitive file systems. Corrected 2027-01-02: this entry first blamed the `:tlx` app name. `skip_code_autolink_to` in `mix.exs` now leaves these names unlinked
