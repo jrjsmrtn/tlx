@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.12] - 2027-01-02
+
+**Results can change. Run `mix tlx.check` again on every spec that nests operators.** TLX dropped brackets: `(qty + 1) * 10` was written as `qty + 1 * 10`. TLC then checked another expression, and could report no error for a broken invariant. Every version on Hex is affected. The simulator had its own fault with `div`, `rem` and `range`, listed below.
+
+### Fixed (Sprint 78, part 1 — brackets)
+
+- Nested expressions keep their meaning in TLA+, PlusCal, Elixir and symbols output. See ADR-0020.
+- `next :ok, e(a == b)` was written as `ok' = a = b`, which TLA+ rejects.
+- The set of a `forall` or `exists` outside `e(...)` was written as an Elixir tuple when it held an `e(...)`.
+- In a process, `e(except(:m, self, value))` was written with an Elixir tuple in it.
+- The simulator rounds `div` and `rem` down, as TLA+ does. It rounded towards zero, so negative numbers gave other values.
+- The simulator reads `range(2, 0)` as the empty set, as TLA+ does. It gave `{0, 1, 2}`.
+- `mix tlx.check` names an invariant that is false in the first state, and shows that state. It said `unknown`.
+- The Elixir output is valid Elixir: `div(a, b)`, `if(c, do: x, else: y)`, `range(1, 3)` and so on. It used TLA+ notation for most functions, and left out `extends`.
+- The importers read `\o` as `concat`. They wrote `seq_concat`, which does not exist.
+
+### Changed (Sprint 78, part 1)
+
+- Generated files show differences wherever operators are nested, because some brackets are not strictly needed.
+
 ## [0.5.11] - 2027-01-02
 
 **All PlusCal output changes.** It could give a false OK, for instance for any spec with a single action. Write your PlusCal files again, and use `TLX.Emitter.Config.emit(spec, format: :pluscal)` for the `.cfg`. TLA+ output and `mix tlx.check` are not affected.

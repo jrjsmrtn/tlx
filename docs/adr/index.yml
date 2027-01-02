@@ -86,3 +86,13 @@ architectural:
     file: 0018-what-a-process-means.md
     title: "What a Process Means"
     status: Accepted
+
+  - id: 19
+    file: 0019-pluscal-macros-in-one-loop.md
+    title: "PlusCal Output: One Macro per Action, in One Loop"
+    status: Accepted
+
+  - id: 20
+    file: 0020-brackets-do-not-rely-on-precedence.md
+    title: "Brackets Do Not Rely on Precedence"
+    status: Accepted

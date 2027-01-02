@@ -31,6 +31,12 @@ function form outside `e()` (using `Kernel.div/2` etc. would evaluate
 at Elixir runtime rather than building IR). All four map to operators
 from the `Integers` module, which TLX always extends.
 
+`div` and `rem` round down, as in TLA+, and not towards zero as in Elixir:
+`div(-3, 2)` is -2 and `rem(-3, 2)` is 1. The divisor of `rem` must be positive.
+
+A nested expression keeps its meaning. TLX adds brackets to the TLA+, and sometimes
+more than you wrote: `e(a + b * c)` gives `a + (b * c)`.
+
 ## Conditionals
 
 Elixir's `if` works inside `e()`:

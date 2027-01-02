@@ -11,7 +11,7 @@ defmodule TLX.Integration.VerdictTest do
   @moduletag :integration
 
   alias TLX.Emitter.{Config, PlusCalC, PlusCalP, TLA}
-  alias TLX.{PlusCalRoundTrip, SANYHelper, TLC, VerdictSpecs}
+  alias TLX.{GeneratedExpressions, PlusCalRoundTrip, SANYHelper, Simulator, TLC, VerdictSpecs}
 
   for file <- ~w(door_lock mutex producer_consumer raft_leader two_phase_commit
                 patterns/gen_server patterns/state_machine patterns/supervisor) do
@@ -152,6 +152,59 @@ defmodule TLX.Integration.VerdictTest do
 
     with {:ok, _} <- SANYHelper.pcal_trans(tla),
          do: verdict(TLC.check(tla, cfg, Keyword.put(tlc_opts(tla), :deadlock, deadlock)))
+  end
+
+  # Seeds are fixed, so a failure can be repeated.
+  for {seed, form, emitter} <- [
+        {:by_hand, :quoted, TLA},
+        {11, :quoted, TLA},
+        {12, :direct, TLA},
+        {13, :quoted, PlusCalC}
+      ] do
+    test "TLC and the simulator agree on expressions: #{seed}, #{form}, #{inspect(emitter)}",
+         %{dir: dir} do
+      expressions =
+        if unquote(seed) == :by_hand,
+          do: GeneratedExpressions.by_hand(),
+          else: GeneratedExpressions.list(300, unquote(seed))
+
+      name = Module.concat(__MODULE__, "Expressions_#{unquote(seed)}")
+      module = GeneratedExpressions.spec(name, expressions, unquote(form))
+
+      assert {:error, {:invariant, :running}, states} = Simulator.simulate(module, runs: 1)
+      {tla, cfg} = write(module, unquote(emitter).emit(module), [], dir)
+      if unquote(emitter) == PlusCalC, do: assert({:ok, _} = SANYHelper.pcal_trans(tla))
+      result = TLC.check(tla, cfg, tlc_opts(tla))
+      assert {:error, {:invariant, "running"}, %{trace: trace}} = result
+
+      wrong =
+        for {expression, i} <- Enum.with_index(expressions, 1),
+            expected = states |> List.last() |> Map.fetch!(:"r#{i}"),
+            [_, value] = Regex.run(~r/^\/\\ r#{i} = (.*)$/m, List.last(trace)),
+            value != expected |> to_string() |> String.upcase(),
+            do: {Macro.to_string(expression), expected, value}
+
+      assert wrong == []
+    end
+  end
+
+  test "an invariant that is false in the first state is named, with the state", %{dir: dir} do
+    [{module, _}] =
+      Code.compile_string("""
+      defmodule #{inspect(__MODULE__)}.FalseAtFirst do
+        use TLX.Spec
+        variable :n, 1
+        action :go do
+          next :n, 2
+        end
+        invariant :not_one, e(n != 1)
+      end
+      """)
+
+    {tla, cfg} = write(module, TLA.emit(module), [], dir)
+    assert {:error, {:invariant, "not_one"}, result} = TLC.check(tla, cfg, tlc_opts(tla))
+    assert [state] = result.trace
+    assert state =~ "n = 1"
   end
 
   # Runs the checks in parallel, and reports every disagreement at once.

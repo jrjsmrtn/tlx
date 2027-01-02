@@ -89,7 +89,7 @@ defmodule TLX.Integration.EmitterCoverageTest do
     {"Seq(s)", :seq_set},
     {"Append(s, x)", :append},
     {"SubSeq(s, m, n)", :sub_seq},
-    {"s \\o t", :seq_concat},
+    {"s \\o t", :concat},
     {"SelectSeq(s, LAMBDA x: x > 0)", :seq_select},
 
     # Sprint 58 — CASE and temporal
