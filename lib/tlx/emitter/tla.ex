@@ -17,7 +17,10 @@ defmodule TLX.Emitter.TLA do
   """
   def emit(module) do
     variables = Extension.get_entities(module, [:variables])
-    constants = Extension.get_entities(module, [:constants])
+
+    constants =
+      Extension.get_entities(module, [:constants]) ++ Atoms.inherited_constants(module)
+
     actions = Extension.get_entities(module, [:actions])
     invariants = Extension.get_entities(module, [:invariants])
     processes = Extension.get_entities(module, [:processes])

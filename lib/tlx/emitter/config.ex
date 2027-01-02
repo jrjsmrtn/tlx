@@ -20,7 +20,9 @@ defmodule TLX.Emitter.Config do
       value declared on the `constant` entity itself.
   """
   def emit(module, opts \\ []) do
-    constants = Extension.get_entities(module, [:constants])
+    constants =
+      Extension.get_entities(module, [:constants]) ++ Atoms.inherited_constants(module)
+
     invariants = Extension.get_entities(module, [:invariants])
     properties = Extension.get_entities(module, [:properties])
     refinements = Extension.get_entities(module, [:refinements])

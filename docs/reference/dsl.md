@@ -14,6 +14,9 @@ defspec MySpec do
   # Variables (state)
   variable :name, default_value
 
+  # Atoms used as values (optional; closed when given)
+  atoms [:idle, :active]
+
   # Constants (model parameters)
   constant :name
 
@@ -94,6 +97,31 @@ constant :nodes
 ```
 
 Constants are bound at model-checking time via the `.cfg` file or `--model-values` flag.
+
+## Atoms
+
+```elixir
+atoms [:idle, :active, :failed]
+```
+
+Lists the atoms a spec uses as values, such as its state names. TLA+ has no atoms, so TLX declares each one as a model value.
+
+The declaration is optional. Without it, TLX finds the atoms itself, and a misspelled one silently becomes a new value:
+
+```elixir
+next :state, :actve      # a third state, and TLC may still report no error
+```
+
+With it, the list is closed. Using an atom that is not listed is a compile error:
+
+```
+Atoms used but not listed in `atoms`: :actve (did you mean :active?). Fix the name or add it to the list.
+```
+
+- An atom declared with `constant` does not need listing. The same name in both is an error.
+- An atom may be listed without being used.
+- A spec that `refines` another does not list the atoms and constants of that spec.
+- Set names, as in `pick :node, :nodes`, are not atoms in this sense. Declare them with `constant`.
 
 ## Actions
 

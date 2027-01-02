@@ -27,20 +27,22 @@ defmodule TLX.SANYHelper do
   markers and show that the module itself reached semantic processing.
   """
   def sany_check(tla_path) do
-    jar = tla2tools_path()
+    jar = Path.expand(tla2tools_path())
+    dir = Path.dirname(tla_path)
     module_name = Path.basename(tla_path, ".tla")
 
     # SANY unpacks its standard modules into java.io.tmpdir. A private directory
     # keeps parallel runs from deleting each other's files.
     args = [
-      "-Djava.io.tmpdir=#{Path.dirname(tla_path)}",
+      "-Djava.io.tmpdir=#{dir}",
       "-cp",
       jar,
       "tla2sany.SANY",
       tla_path
     ]
 
-    {output, exit_code} = System.cmd("java", args, stderr_to_stdout: true)
+    # SANY looks for imported modules in the current directory.
+    {output, exit_code} = System.cmd("java", args, cd: dir, stderr_to_stdout: true)
 
     accepted? =
       exit_code == 0 and
