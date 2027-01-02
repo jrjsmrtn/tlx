@@ -2,6 +2,7 @@
 
 **Part 1 finished**: 2027-01-02. Part 2 has not started.
 **Phase**: Model Checking Correctness
+**Released in**: v0.5.12 (part 1)
 
 ## What landed in part 1
 

@@ -2,7 +2,7 @@
 
 **Target Version**: v0.5.12 for part 1, v0.5.13 for part 2
 **Phase**: Model Checking Correctness
-**Status**: Part 1 finished 2027-01-02, part 2 planned
+**Status**: Part 1 released in v0.5.12, part 2 planned
 
 ## Goal
 

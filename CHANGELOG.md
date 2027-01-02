@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.12] - 2027-01-02
+
 **Results can change. Run `mix tlx.check` again on every spec that nests operators.** TLX dropped brackets: `(qty + 1) * 10` was written as `qty + 1 * 10`. TLC then checked another expression, and could report no error for a broken invariant. Every version on Hex is affected. The simulator had its own fault with `div`, `rem` and `range`, listed below.
 
 ### Fixed (Sprint 78, part 1 — brackets)
