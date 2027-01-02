@@ -56,6 +56,7 @@ so it refuses the text. An action without its guard means something else.
 2. `ExprParser` learns string literals. It stops at `s = "a"` today.
 3. A string that is an atom in TLX output comes back as an atom.
 4. The safety tests of Sprint 76 keep passing: no text becomes code.
+5. Added while doing it: branches are imported. `ConnectionSpec` needs them.
 
 ### Part 2: the output, v0.5.11
 
@@ -87,8 +88,8 @@ so it refuses the text. An action without its guard means something else.
    gets one more process for them.
 5. **Atoms are model values**, declared as in TLA+.
 6. **`initial`, properties and fairness**: written, or an error. See below.
-7. **The importer reads the new form**, including the variables of a process, the
-   guard of a branch, and `with`. It loses all three today.
+7. **The importer reads the new form**, including the variables of a
+   process and `with`. It loses both today.
 8. **ADR-0019** records the new shape and supersedes ADR-0009.
 
 ## Evidence for the new shape
@@ -137,9 +138,9 @@ and the importer change together, because the round-trip tests join them.
 
 Part 1:
 
-- [ ] `Examples.Mutex` written to PlusCal, C and P, comes back with every guard and
+- [x] `Examples.Mutex` written to PlusCal, C and P, comes back with every guard and
       invariant, and the TLA+ of both specs gives the same TLC answer
-- [ ] The same round trip is tested for every example spec without `with`
+- [x] The same round trip is tested for every example spec without `with`
 
 Part 2:
 

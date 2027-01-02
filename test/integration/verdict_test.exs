@@ -12,7 +12,7 @@ defmodule TLX.Integration.VerdictTest do
 
   alias Spark.Dsl.Extension
   alias TLX.Emitter.{Config, PlusCalC, PlusCalP, TLA}
-  alias TLX.{SANYHelper, TLC, VerdictSpecs}
+  alias TLX.{PlusCalRoundTrip, SANYHelper, TLC, VerdictSpecs}
 
   for file <- ~w(door_lock mutex producer_consumer raft_leader two_phase_commit
                 patterns/gen_server patterns/state_machine patterns/supervisor) do
@@ -49,6 +49,47 @@ defmodule TLX.Integration.VerdictTest do
 
   test "TLC agrees with the expected result of every example", %{dir: dir} do
     assert_all(@examples, &tlc_verdict(&1, dir))
+  end
+
+  # The same answer, and the same number of states. Properties are left out,
+  # because PlusCal output does not have them.
+  test "an example imported from PlusCal behaves like the original", %{dir: dir} do
+    examples = PlusCalRoundTrip.examples()
+
+    expected =
+      examples
+      |> Task.async_stream(fn {module, _, _} -> count_states(module, [], dir) end,
+        max_concurrency: 4,
+        timeout: 120_000
+      )
+      |> Enum.map(fn {:ok, counted} -> counted end)
+
+    table =
+      for {{module, verdict, constants}, counted} <- Enum.zip(examples, expected),
+          emitter <- [PlusCalC, PlusCalP] do
+        assert counted == verdict or match?({^verdict, n} when is_integer(n), counted)
+        again = module |> PlusCalRoundTrip.source(emitter) |> PlusCalRoundTrip.compile()
+        {again, counted, constants}
+      end
+
+    assert_all(table, fn {module, _counted, constants} ->
+      count_states(module, constants, dir)
+    end)
+  end
+
+  defp count_states(module, constants, dir) do
+    {tla, cfg} = write(module, TLA.emit(module), constants, dir)
+    File.write!(cfg, String.replace(File.read!(cfg), ~r/^PROPERTY.*$/m, ""))
+
+    {status, result} =
+      case TLC.check(tla, cfg, tlc_opts(tla)) do
+        {:ok, result} -> {:holds, result}
+        {:error, {:invariant, _}, result} -> {:violated, result}
+        {:error, kind, result} -> {kind, %{states: String.slice(result.raw, -800, 800)}}
+      end
+
+    # TLC stops at the first violation, so the count depends on the order.
+    if status == :violated, do: :violated, else: {status, result.states}
   end
 
   test "SANY accepts the skill's enrichment example", %{dir: dir} do
@@ -135,16 +176,20 @@ defmodule TLX.Integration.VerdictTest do
     {tla, cfg} = write(module, TLA.emit(module), constants, dir)
 
     # Many of these specs stop on purpose.
-    case TLC.check(tla, cfg,
-           tla2tools: Path.expand(SANYHelper.tla2tools_path()),
-           workers: "1",
-           deadlock: false,
-           tmp_dir: Path.dirname(tla)
-         ) do
+    case TLC.check(tla, cfg, tlc_opts(tla)) do
       {:ok, _result} -> :holds
       {:error, {:invariant, _name}, _result} -> :violated
       {:error, kind, result} -> {kind, String.slice(result.raw, -1500, 1500)}
     end
+  end
+
+  defp tlc_opts(tla) do
+    [
+      tla2tools: Path.expand(SANYHelper.tla2tools_path()),
+      workers: "1",
+      deadlock: false,
+      tmp_dir: Path.dirname(tla)
+    ]
   end
 
   # Each spec gets its own directory, because the tools leave files behind.

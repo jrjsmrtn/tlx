@@ -67,12 +67,15 @@ TLX writes a process to TLA+ as follows ([ADR-0018](../adr/0018-what-a-process-m
 | `\A self \in S : WF_vars(a(self))`    | `fairness :weak`                        |
 | `state[p]`                            | `at(state, p)` outside the process      |
 
-PlusCal output does not support processes yet. The importer reads them in part:
+PlusCal output does not support processes yet. The PlusCal importer reads the following:
 
-| PlusCal             | TLX                                      | Importer  | Notes                                                     |
-| ------------------- | ---------------------------------------- | --------- | --------------------------------------------------------- |
-| `process (P \in S)` | `process :p do set(:s); ... end`         | `partial` | `pluscal_parser.ex` extracts structure; labels/bodies raw |
-| `fair process`      | `process :p, fairness: :weak do ... end` | `partial` | Fairness keyword survives; body raw                       |
+| PlusCal                     | TLX                                            | Importer  | Notes                                        |
+| --------------------------- | ---------------------------------------------- | --------- | -------------------------------------------- |
+| `label: await g; x := v;`   | `action :label do await(e(g)); next :x, v end` | `✓`       | A string such as `"idle"` becomes an atom    |
+| `either { ... } or { ... }` | `branch :branch_1 do ... end` and so on        | `✓`       | PlusCal has no names for branches            |
+| `with (v \in S) { ... }`    | `pick :v, :s do ... end`                       | `✗`       | The assignments are kept, without the choice |
+| `process (P \in S)`         | `process :p do set(:s); ... end`               | `partial` | The variables of the process are lost        |
+| `fair process`              | `fairness :weak`                               | `✗`       | Fairness is lost                             |
 
 ## Invariants and Properties
 
