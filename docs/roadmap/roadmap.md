@@ -252,9 +252,10 @@ Sprint 16 — Proper parsers and AST-based code gen:
 
 ## Proposed Sprints
 
-| Sprint | Phase   | Plan                                                                     |
-| ------ | ------- | ------------------------------------------------------------------------ |
-| 44     | Tooling | State/transition coverage — verify ExUnit tests exercise all spec states |
+| Sprint | Phase                      | Plan                                                                     |
+| ------ | -------------------------- | ------------------------------------------------------------------------ |
+| 79     | Model Checking Correctness | Maps and records with atom keys work in TLC                              |
+| 44     | Tooling                    | State/transition coverage — verify ExUnit tests exercise all spec states |
 
 ### Sprint 44: State/Transition Coverage
 
