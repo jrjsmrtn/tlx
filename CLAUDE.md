@@ -17,7 +17,7 @@ A Spark DSL for writing TLA+/PlusCal specifications, with TLA+ emission for TLC 
 
 ## Current Development Status
 
-- **Latest Release**: v0.5.5
+- **Latest Release**: v0.5.6
 - **Status**: Active — 5 examples, 637 unit + 96 integration tests, Diátaxis docs complete
 - **Completed sprints**: 1-73 + refinement (ADR-0013 round-trip track shipped)
 - **Proposed sprints**: 74 (Credo plugin), 44 (state/transition coverage tooling)

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.6] - 2027-01-02
+
+Adds the optional `atoms` declaration, which turns a misspelled atom into a compile error. Specs without it behave as before.
+
 ### Added (Sprint 73 — explicit atoms)
 
 - `atoms [:idle, :active]` lists the atoms a spec uses as values. It is optional. When present, using an unlisted atom is a compile error that suggests the closest name. Without it a misspelled atom silently becomes a new model value. See ADR-0016.

@@ -1,8 +1,8 @@
 # Sprint 73 — The `atoms` Declaration
 
-**Target Version**: to be decided at release
+**Target Version**: v0.5.6 (released 2027-01-02)
 **Phase**: Model Checking Correctness
-**Status**: Implemented
+**Status**: Complete
 
 ## Goal
 
@@ -25,7 +25,7 @@ values, so that a misspelled atom stops compilation.
 - [x] SANY accepts an explicit spec, and a refinement of a spec that declares
       its model values with `constant`
 - [x] Elixir output for a spec with `atoms` compiles and keeps the declaration
-- [ ] All pre-push gates and CI pass (pending the push)
+- [x] All pre-push gates and CI pass
 
 ## Follow-ups
 
