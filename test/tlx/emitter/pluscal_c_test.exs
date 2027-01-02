@@ -66,38 +66,9 @@ defmodule TLX.Emitter.PlusCalCTest do
     end
   end
 
-  describe "PlusCal process emission" do
-    test "emits process block with set" do
-      output = PlusCalC.emit(MutexSpec)
-
-      assert output =~ "process (worker \\in procs)"
-    end
-
-    test "emits process actions as labeled blocks" do
-      output = PlusCalC.emit(MutexSpec)
-
-      assert output =~ "try_enter:"
-      assert output =~ "enter_cs:"
-    end
-
-    test "emits await from process action guards" do
-      output = PlusCalC.emit(MutexSpec)
-
-      assert output =~ ~s(await local_state = "idle";)
-      assert output =~ ~s(await local_state = "waiting";)
-    end
-
-    test "emits process-local variable assignments" do
-      output = PlusCalC.emit(MutexSpec)
-
-      assert output =~ ~s(local_state := "waiting";)
-      assert output =~ ~s(local_state := "in_cs";)
-    end
-
-    test "includes process-local variables in global variables block" do
-      output = PlusCalC.emit(MutexSpec)
-
-      assert output =~ "local_state = \"idle\""
+  test "raises for a spec with processes" do
+    assert_raise ArgumentError, ~r/does not support processes yet \(process :worker/, fn ->
+      PlusCalC.emit(MutexSpec)
     end
   end
 

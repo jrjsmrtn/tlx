@@ -20,6 +20,7 @@ defmodule TLX.Importer.Codegen do
     * `:init` — list of "var = val" strings (for defaults)
     * `:actions` — list of `%{name, guard, transitions}` maps
     * `:invariants` — list of `%{name, expr}` maps
+    * `:not_imported` — (optional) list of texts to report in comments
     * `:processes` — (optional) list of `%{name, set, actions, variables}` maps
   """
   def to_tlx(parsed) do
@@ -30,13 +31,14 @@ defmodule TLX.Importer.Codegen do
     parts =
       [
         "import TLX\n",
-        "defspec #{module_name} do",
+        "defspec #{name!(module_name)} do",
         emit_variables(parsed[:variables] || [], defaults),
         emit_constants(parsed[:constants] || []),
         emit_processes(parsed[:processes] || []),
         emit_actions(parsed[:actions] || []),
         emit_invariants(parsed[:invariants] || []),
         emit_properties(parsed[:properties] || []),
+        emit_not_imported(parsed[:not_imported]),
         "end"
       ]
       |> List.flatten()
@@ -470,14 +472,14 @@ defmodule TLX.Importer.Codegen do
     Enum.map_join(vars, "\n", fn var ->
       default = Map.get(defaults, var)
       default_str = if default, do: default_argument(default), else: ""
-      "  variable :#{var}#{default_str}"
+      "  variable :#{name!(var)}#{default_str}"
     end) <> "\n"
   end
 
   defp emit_constants([]), do: nil
 
   defp emit_constants(consts) do
-    Enum.map_join(consts, "\n", &"  constant :#{&1}") <> "\n"
+    Enum.map_join(consts, "\n", &"  constant :#{name!(&1)}") <> "\n"
   end
 
   # --- Process emission ---
@@ -495,14 +497,14 @@ defmodule TLX.Importer.Codegen do
       (proc[:variables] || [])
       |> Enum.map_join("\n", fn v ->
         default = if v[:default], do: default_argument(v[:default]), else: ""
-        "    variable :#{v[:name]}#{default}"
+        "    variable :#{name!(v[:name])}#{default}"
       end)
 
     set_str = proc[:set] || "unknown"
 
     [
-      "  process :#{proc.name} do",
-      "    set :#{set_str}",
+      "  process :#{name!(proc.name)} do",
+      "    set :#{name!(set_str)}",
       if(vars != "", do: vars, else: nil),
       actions,
       "  end"
@@ -532,7 +534,7 @@ defmodule TLX.Importer.Codegen do
     guard_ast = Map.get(action, :guard_ast)
     transitions = Map.get(action, :transitions, [])
 
-    parts = ["#{indent}action :#{name} do"]
+    parts = ["#{indent}action :#{name!(name)} do"]
 
     parts =
       cond do
@@ -540,7 +542,7 @@ defmodule TLX.Importer.Codegen do
           parts ++ ["#{indent}  await e(#{Macro.to_string(guard_ast)})"]
 
         guard ->
-          parts ++ ["#{indent}  await e(#{tla_to_elixir(guard)})"]
+          parts ++ [indent <> "  " <> imported("guard", guard, &"await e(#{&1})")]
 
         true ->
           parts
@@ -551,20 +553,18 @@ defmodule TLX.Importer.Codegen do
     Enum.join(parts ++ ["#{indent}end"], "\n")
   end
 
-  defp emit_transition(%{variable: var, ast: ast}, indent) when not is_nil(ast) do
-    rendered = Macro.to_string(ast)
-
-    if simple_literal?(rendered),
-      do: "#{indent}  next :#{var}, #{rendered}",
-      else: "#{indent}  next :#{var}, e(#{rendered})"
-  end
+  defp emit_transition(%{variable: var, ast: ast}, indent) when not is_nil(ast),
+    do: indent <> "  " <> next_call(var, Macro.to_string(ast))
 
   defp emit_transition(%{variable: var, expr: expr}, indent) do
-    elixir_expr = tla_to_elixir(expr)
+    name!(var)
+    indent <> "  " <> imported("next value of #{var}", expr, &next_call(var, &1))
+  end
 
-    if simple_literal?(elixir_expr),
-      do: "#{indent}  next :#{var}, #{elixir_expr}",
-      else: "#{indent}  next :#{var}, e(#{elixir_expr})"
+  defp next_call(var, source) do
+    if simple_literal?(source),
+      do: "next :#{name!(var)}, #{source}",
+      else: "next :#{name!(var)}, e(#{source})"
   end
 
   # --- Invariant emission ---
@@ -576,11 +576,12 @@ defmodule TLX.Importer.Codegen do
   end
 
   defp emit_invariant(%{name: name, ast: ast}) when not is_nil(ast) do
-    "  invariant :#{name}, e(#{Macro.to_string(ast)})"
+    "  invariant :#{name!(name)}, e(#{Macro.to_string(ast)})"
   end
 
   defp emit_invariant(%{name: name, expr: expr}) do
-    "  invariant :#{name}, e(#{tla_to_elixir(expr)})"
+    name!(name)
+    "  " <> imported("invariant #{name}", expr, &"invariant :#{name}, e(#{&1})")
   end
 
   # --- Property emission ---
@@ -592,11 +593,12 @@ defmodule TLX.Importer.Codegen do
   end
 
   defp emit_property(%{name: name, ast: ast}) when not is_nil(ast) do
-    "  property :#{name}, #{render_property_body(ast)}"
+    "  property :#{name!(name)}, #{render_property_body(ast)}"
   end
 
   defp emit_property(%{name: name, expr: expr}) do
-    "  property :#{name}, e(#{tla_to_elixir(expr)})"
+    name!(name)
+    "  " <> imported("property #{name}", expr, &"property :#{name}, e(#{&1})")
   end
 
   # Render a property body in the canonical form: outer temporal
@@ -646,6 +648,61 @@ defmodule TLX.Importer.Codegen do
     |> String.replace(" # ", " != ")
   end
 
+  # --- Text from the imported file ---
+  #
+  # It must never become code that runs when the generated spec is compiled. An
+  # expression is parsed and printed again, and stays inside `e(...)`, which
+  # quotes it. Anything else becomes a comment.
+
+  defp imported(what, text, build) do
+    case elixir_source(text) do
+      {:ok, source} -> build.(source)
+      :error -> not_imported(what, text)
+    end
+  end
+
+  defp emit_not_imported(nil), do: []
+
+  defp emit_not_imported(texts),
+    do: Enum.map(texts, &("  " <> not_imported("definition", &1)))
+
+  defp not_imported(what, text),
+    do: "# #{what} not imported: #{inspect(text, printable_limit: :infinity)}"
+
+  defp elixir_source(text) do
+    translated = tla_to_elixir(text)
+
+    # After a #, Elixir would ignore the rest of the text.
+    with false <- String.contains?(translated, "#"),
+         {:ok, ast} <- Code.string_to_quoted(translated, emit_warnings: false),
+         true <- expression?(ast) do
+      {:ok, Macro.to_string(ast)}
+    else
+      _ -> :error
+    end
+  end
+
+  @operators ~w(and or not == != < > <= >= + - * / ** in)a
+  @not_functions ~w(fn quote unquote unquote_splicing)a
+
+  defp expression?({name, _, context}) when is_atom(name) and is_atom(context), do: true
+
+  defp expression?({name, _, args}) when is_atom(name) and is_list(args) do
+    (name in @operators or
+       (name not in @not_functions and Atom.to_string(name) =~ ~r/\A[A-Za-z]\w*\z/)) and
+      expression?(args)
+  end
+
+  defp expression?(list) when is_list(list), do: Enum.all?(list, &expression?/1)
+  defp expression?({left, right}), do: expression?(left) and expression?(right)
+  defp expression?(term), do: is_atom(term) or is_number(term) or is_binary(term)
+
+  defp name!(name) do
+    if is_binary(name) and name =~ ~r/\A[A-Za-z_]\w*\z/,
+      do: name,
+      else: raise(ArgumentError, "cannot import #{inspect(name)}: it is not a name")
+  end
+
   # --- Helpers ---
 
   defp parse_init_defaults(init_clauses) do
@@ -664,7 +721,7 @@ defmodule TLX.Importer.Codegen do
   defp default_argument(text) do
     case parse_default(String.trim(text)) do
       {:ok, term} -> term_argument(term)
-      :error -> " # initial value not imported: #{inspect(text, printable_limit: :infinity)}"
+      :error -> " " <> not_imported("initial value", text)
     end
   end
 
@@ -717,7 +774,7 @@ defmodule TLX.Importer.Codegen do
     end
   end
 
-  defp simple_literal?(expr), do: Regex.match?(~r/^(\d+|true|false|:[a-z_]+)$/, expr)
+  defp simple_literal?(expr), do: Regex.match?(~r/\A(\d+|true|false|:[a-z_]+)\z/, expr)
 
   defp format_source(source) do
     Code.format_string!(source, line_length: 98)

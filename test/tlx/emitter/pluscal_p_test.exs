@@ -140,21 +140,9 @@ defmodule TLX.Emitter.PlusCalPTest do
     end
   end
 
-  describe "P-syntax processes" do
-    test "emits process with begin/end" do
-      output = PlusCalP.emit(MutexSpec)
-
-      assert output =~ "process worker \\in procs"
-      assert output =~ "end process;"
-    end
-
-    test "emits process actions" do
-      output = PlusCalP.emit(MutexSpec)
-
-      assert output =~ "try_enter:"
-      assert output =~ "enter_cs:"
-      assert output =~ ~s(await local_state = "idle";)
-      assert output =~ ~s(local_state := "waiting";)
+  test "raises for a spec with processes" do
+    assert_raise ArgumentError, ~r/does not support processes yet \(process :worker/, fn ->
+      PlusCalP.emit(MutexSpec)
     end
   end
 end

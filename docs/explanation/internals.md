@@ -88,11 +88,11 @@ Key functions:
 
 ### TLA+ Emitter
 
-`TLX.Emitter.TLA` generates the standard TLA+ output: `MODULE` header, `EXTENDS`, `CONSTANTS`, `VARIABLES`, `Init`, each action as a TLA+ operator, `Next` (disjunction of all actions), `Spec` (with fairness), invariants, and `====` footer. It handles UNCHANGED clauses, branched actions (nested disjunctions), and refinement (INSTANCE/WITH).
+`TLX.Emitter.TLA` generates the standard TLA+ output: `MODULE` header, `EXTENDS`, `CONSTANTS`, `VARIABLES`, `Init`, each action as a TLA+ operator, `Next` (disjunction of all actions), `Spec` (with fairness), invariants, and `====` footer. It handles UNCHANGED clauses, branched actions (nested disjunctions), and refinement (INSTANCE/WITH). `TLX.Processes.expand/1` first rewrites the actions of a process in terms of `self`, for this emitter and for the simulator ([ADR-0018](../adr/0018-what-a-process-means.md)).
 
 ### PlusCal Emitters
 
-`TLX.Emitter.PlusCalC` and `TLX.Emitter.PlusCalP` generate PlusCal C-syntax (braces) and P-syntax (begin/end) respectively. Single-process specs with multiple actions are wrapped in `while(TRUE) { either/or }`. See [ADR-0009](../adr/0009-pluscal-multi-action-wrapping.md).
+`TLX.Emitter.PlusCalC` and `TLX.Emitter.PlusCalP` generate PlusCal C-syntax (braces) and P-syntax (begin/end) respectively. Single-process specs with multiple actions are wrapped in `while(TRUE) { either/or }`. See [ADR-0009](../adr/0009-pluscal-multi-action-wrapping.md). Both raise an error for a spec with processes.
 
 ### Config Emitter
 
@@ -144,7 +144,7 @@ Reusable macros in `TLX.Patterns.OTP.*` generate complete specs from declarative
 
 The simulator evaluates expressions by walking the AST and interpreting operators directly in Elixir. It uses the same `{:expr, ast}` representation as the emitters.
 
-Anything it cannot run is an error, never skipped: processes, `initial` constraints, a variable with no initial value, an unknown expression. `test/support/verdict_specs.ex` lists small specs with known answers, which the simulator and TLC must both give.
+Anything it cannot run is an error, never skipped: `initial` constraints, a variable with no initial value, an unknown expression. `test/support/verdict_specs.ex` lists small specs with known answers, which the simulator and TLC must both give.
 
 Limitations: the simulator cannot check temporal properties (always/eventually), only safety invariants. It's not exhaustive — it samples random paths. For exhaustive verification, use TLC via `mix tlx.check`.
 

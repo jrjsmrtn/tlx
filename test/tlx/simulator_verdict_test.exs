@@ -35,11 +35,19 @@ defmodule TLX.SimulatorVerdictTest do
   end
 
   describe "raises instead of skipping" do
-    test "processes" do
+    test "a process variable with no initial value" do
       assert_refused(
-        :Proc,
-        "variable :x, 0\nprocess :p do\n set [1]\n action :go do\n next :x, 1\n end\nend",
-        "process :p"
+        :ProcNoDefault,
+        "variable :x, 0\nprocess :p do\n set [1]\n variable :y\n action :go do\n next :y, 1\n end\nend",
+        ":y"
+      )
+    end
+
+    test "a process over a constant that has no set" do
+      assert_refused(
+        :ProcNoSet,
+        "constant :procs\nvariable :x, 0\nprocess :p do\n set :procs\n action :go do\n next :x, 1\n end\nend",
+        ":procs"
       )
     end
 
