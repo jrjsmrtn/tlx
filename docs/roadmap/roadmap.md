@@ -170,6 +170,7 @@ Sprint 16 — Proper parsers and AST-based code gen:
 
 | Sprint | Phase                      | Version | Summary                                                                                                           |
 | ------ | -------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------- |
+| 80     | Tooling                    | v0.5.17 | `TLX.Conformance` checks the data of a `gen_statem`                                                               |
 | 44 (1) | Tooling                    | v0.5.16 | `TLX.Conformance` checks running code against its spec (ADR-0023)                                                 |
 | 79     | Model Checking Correctness | v0.5.14 | Maps and records with atom keys work in TLC (ADR-0022); negation keeps its brackets                               |
 | 78     | Model Checking Correctness | v0.5.13 | Brackets keep the meaning of nested expressions (ADR-0020, v0.5.12); importers lose nothing in silence (ADR-0021) |
@@ -256,7 +257,6 @@ Sprint 16 — Proper parsers and AST-based code gen:
 
 | Sprint | Phase   | Plan                                                                            |
 | ------ | ------- | ------------------------------------------------------------------------------- |
-| 80     | Tooling | Check the data of a `gen_statem` — plan (`docs/sprints/sprint-0080-plan.md`)    |
 | 44     | Tooling | Check running code against its spec — plan (`docs/sprints/sprint-0044-plan.md`) |
 
 ### Sprint 44: Check Running Code Against Its Spec

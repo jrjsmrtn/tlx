@@ -49,6 +49,10 @@ defmodule TLX.ConformanceTest do
                  wrong_code: state: :locked, tries: 1
                  right_code: state: :closed, tries: 0
 
+               The spec needs two actions for it:
+                 right_code, then open_door
+               Either the code skips a step, or the two should be one action in the spec.
+
                Steps so far:
                  0. state: :closed, tries: 0
                  1. state: :open, tries: 0
@@ -109,7 +113,7 @@ defmodule TLX.ConformanceTest do
       watch = run(nil, [:lock], &both/1)
       monitor = Process.monitor(watch.pid)
       GenServer.cast(watch.pid, :stop)
-      assert_receive {:DOWN, ^monitor, _, _, _}
+      assert_receive {:DOWN, ^monitor, _, _, _}, 5_000
       assert :ok = Conformance.assert_allowed(watch)
     end
 

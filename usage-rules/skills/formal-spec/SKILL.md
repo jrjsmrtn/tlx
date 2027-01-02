@@ -390,7 +390,11 @@ TLX.Conformance.assert_allowed(watch)
 ```
 
 Show every spec variable that the code has a value for. What the function leaves out
-cannot fail.
+cannot fail. For a `gen_statem`, use `fn name, data -> ... end`, so that its data is checked
+too.
+
+One callback has to be one action of the spec. When a correct callback is refused and the
+message names two actions, make them one action in the spec.
 
 ### When to update specs
 

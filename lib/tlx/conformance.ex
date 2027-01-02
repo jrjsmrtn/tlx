@@ -20,9 +20,16 @@ defmodule TLX.Conformance do
       end
 
   The function turns the state of the process into values of spec variables. It may
-  leave variables out, but what it leaves out cannot fail. For a `GenServer` it gets the
-  state. For a `gen_statem` it gets the name of the state only, because OTP does not show
-  the data.
+  leave variables out, but what it leaves out cannot fail.
+
+  For a `GenServer` the function gets the state. For a `gen_statem` it gets the name of the
+  state, or the name and the data if it has two arguments:
+
+      TLX.Conformance.watch(door, DoorSpec, fn name, data ->
+        %{state: name, tries: data.wrong}
+      end)
+
+  Two arguments need OTP 27, because the data is read by tracing the callbacks.
 
   ## What is allowed
 
@@ -38,7 +45,8 @@ defmodule TLX.Conformance do
     * It assumes that the spec is right. Use `mix tlx.check` for the spec.
     * It compares states. It does not know which call caused a change, so a wrong call that
       makes an allowed change passes.
-    * A callback that does two actions of the spec at once is forbidden.
+    * A callback that does two actions of the spec at once is forbidden. The message names
+      them, so that you can make them one action in the spec.
     * The state that a callback returns with `:stop` is seen only if it also replies.
     * It explores every state of the spec, so constants need small values.
 
@@ -49,6 +57,7 @@ defmodule TLX.Conformance do
   """
 
   alias Spark.Dsl.Extension
+  alias TLX.Conformance.StatemTrace
   alias TLX.Simulator
 
   defmodule ForbiddenError do
@@ -57,7 +66,7 @@ defmodule TLX.Conformance do
   end
 
   @enforce_keys [:spec, :steps, :variables, :table]
-  defstruct [:spec, :steps, :variables, :table, :pid, :function]
+  defstruct [:spec, :steps, :variables, :table, :pid, :function, :trace]
 
   @opaque t :: %__MODULE__{}
 
@@ -66,13 +75,30 @@ defmodule TLX.Conformance do
 
   The record of the watch ends with the process that calls this function.
   """
-  @spec watch(GenServer.server(), module(), (term() -> map()), keyword()) :: t()
-  def watch(server, spec, function, opts \\ []) when is_function(function, 1) do
+  @spec watch(
+          GenServer.server(),
+          module(),
+          (term() -> map()) | (term(), term() -> map()),
+          keyword()
+        ) :: t()
+  def watch(server, spec, function, opts \\ [])
+      when is_function(function, 1) or is_function(function, 2) do
     pid = local_pid!(server)
-    behaviour = behaviour!(pid)
     watch = %{new(spec, opts) | pid: pid, function: function}
-    table = watch.table
 
+    case {behaviour!(pid), function} do
+      {:gen_server, function} when is_function(function, 2) ->
+        raise ArgumentError, "the state of a GenServer needs a function with one argument"
+
+      {:gen_statem, function} when is_function(function, 2) ->
+        %{watch | trace: StatemTrace.start(pid, &record_trace(watch.table, &1))}
+
+      {behaviour, _function} ->
+        install(watch, behaviour)
+    end
+  end
+
+  defp install(%{pid: pid, table: table} = watch, behaviour) do
     # Both functions run in the watched process, one after the other. So the record has
     # the order of the events, and nothing happens between the first state and the rest.
     :ok = :sys.install(pid, {table, &record_event/3, table})
@@ -110,6 +136,10 @@ defmodule TLX.Conformance do
   Call it once before the first action, then after each action.
   """
   @spec observe(t(), map()) :: t()
+  def observe(%__MODULE__{trace: %StatemTrace{}}, _values) do
+    raise ArgumentError, "`watch` already records the data of this process"
+  end
+
   def observe(%__MODULE__{} = watch, values) do
     record(watch.table, {:values, values})
     watch
@@ -123,6 +153,7 @@ defmodule TLX.Conformance do
   @spec assert_allowed(t()) :: :ok
   def assert_allowed(%__MODULE__{} = watch) do
     if watch.pid, do: wait_for_reports(watch.pid)
+    if watch.trace, do: StatemTrace.sync(watch.trace)
 
     case observations(watch) do
       [first, second | rest] ->
@@ -155,6 +186,13 @@ defmodule TLX.Conformance do
     ArgumentError -> :done
   end
 
+  # The table goes with the test, and a process can go on a little longer.
+  defp record_trace(table, entry) do
+    record(table, entry)
+  rescue
+    ArgumentError -> false
+  end
+
   defp record(table, entry) do
     :ets.insert(table, {:erlang.unique_integer([:monotonic]), entry})
   end
@@ -173,9 +211,12 @@ defmodule TLX.Conformance do
   defp observations(watch) do
     entries = for {_, entry} <- :ets.tab2list(watch.table), do: entry
 
+    entries = if watch.trace, do: StatemTrace.states(entries), else: entries
+
     values =
       Enum.map(entries, fn
         {:state, state} -> watch.function.(state)
+        {:statem, name, data} -> watch.function.(name, data)
         {:values, values} -> values
       end)
 
@@ -273,7 +314,7 @@ defmodule TLX.Conformance do
       before: #{show(previous)}
       after:  #{show(values)}
 
-    #{allowed(allowed)}#{unknown_values(values, watch)}
+    #{allowed(allowed)}#{two_actions(values, steps, watch)}#{unknown_values(values, watch)}
 
       Steps so far:
     #{history(seen)}
@@ -285,6 +326,24 @@ defmodule TLX.Conformance do
   defp allowed(lines) do
     more = if length(lines) > 10, do: ["    and #{length(lines) - 10} more"], else: []
     Enum.join(["  The spec allows these changes there:" | Enum.take(lines, 10)] ++ more, "\n")
+  end
+
+  # Often the callback does in one go what the spec does in two.
+  defp two_actions(values, steps, watch) do
+    pairs =
+      for {first, between} <- steps,
+          {second, next} <- Map.fetch!(watch.steps, between),
+          fits?(next, values),
+          uniq: true,
+          do: "    #{first}, then #{second}"
+
+    if pairs == [] do
+      ""
+    else
+      "\n\n  The spec needs two actions for it:\n" <>
+        Enum.join(Enum.take(pairs, 3), "\n") <>
+        "\n  Either the code skips a step, or the two should be one action in the spec."
+    end
   end
 
   defp history(seen) do
