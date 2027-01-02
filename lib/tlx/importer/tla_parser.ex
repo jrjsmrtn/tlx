@@ -27,7 +27,8 @@ defmodule TLX.Importer.TlaParser do
   - Operator parameters: `Op(x, y) == ...`, which is how TLX writes the actions of
     a process (ADR-0018)
 
-  Definitions with parameters, and everything from the first line that is not a
+  An action that TLX cannot hold, such as one that gives a variable two values, is
+  returned there as a whole. Definitions with parameters, and everything from the first line that is not a
   definition, are returned in `:not_imported`. The generated source lists them in
   comments.
 
@@ -121,14 +122,14 @@ defmodule TLX.Importer.TlaParser do
   # An operator body line is an indented line (starts with whitespace) or
   # a continuation of a parenthesized expression
   operator_body_line =
-    ignore(optional_ws)
-    |> utf8_string([{:not, ?\n}, {:not, ?\r}], min: 1)
+    utf8_string([{:not, ?\n}, {:not, ?\r}], min: 1)
     |> ignore(optional(newline))
 
   operator_body =
     times(
       lookahead_not(
         choice([
+          blank_line,
           ascii_string([?a..?z, ?A..?Z], 1)
           |> ascii_string([?a..?z, ?A..?Z, ?0..?9, ?_], min: 0)
           |> concat(optional_ws)
@@ -145,9 +146,10 @@ defmodule TLX.Importer.TlaParser do
   # --- Operator definition: Name == body ---
 
   operator_def =
-    concat(identifier, ignore(optional_ws))
-    |> ignore(string("=="))
-    |> ignore(optional(newline))
+    identifier
+    |> concat(optional_ws)
+    |> string("==")
+    |> optional(newline)
     |> concat(operator_body)
     |> tag(:operator)
 
@@ -196,7 +198,8 @@ defmodule TLX.Importer.TlaParser do
 
     case parse_tla(cleaned) do
       {:ok, tokens, rest, _, _, _} ->
-        Map.put(build_parsed(tokens), :not_imported, not_imported(tokens, rest))
+        {unread, parsed} = tokens |> build_parsed() |> Map.pop!(:unread)
+        Map.put(parsed, :not_imported, unread ++ not_imported(tokens, rest))
 
       {:error, reason, _, _, _, _} ->
         raise "TLA+ parse error: #{inspect(reason)}"
@@ -245,6 +248,7 @@ defmodule TLX.Importer.TlaParser do
 
   alias TLX.Importer.Codegen
   alias TLX.Importer.ExprParser
+  alias TLX.Importer.TlaAction
 
   require Logger
 
@@ -257,17 +261,27 @@ defmodule TLX.Importer.TlaParser do
     Codegen.to_tlx(parsed)
   end
 
+  # Definitions that TLX writes itself
+  @own_names ~w(Init Next Spec Fairness vars type_ok)
+
   # --- Build the parsed map from tokens ---
 
   defp build_parsed(tokens) do
     operators = extract_operators(tokens)
 
+    {init, initial} = extract_init(operators)
+    {fairness, unfair} = TlaAction.fairness(operators)
+    {actions, unread} = extract_actions(operators, fairness)
+
     parsed = %{
       module_name: extract_module_name(tokens),
+      extends: extract_tag(tokens, :extends),
       variables: extract_tag(tokens, :variables),
       constants: extract_tag(tokens, :constants),
-      init: extract_init(operators),
-      actions: extract_actions(operators),
+      init: init,
+      initial: initial,
+      actions: actions,
+      unread: unread ++ unfair ++ unread_next(operators),
       invariants: extract_invariants(operators),
       properties: extract_properties(operators),
       next_actions: extract_next(operators)
@@ -295,7 +309,9 @@ defmodule TLX.Importer.TlaParser do
     prop_fallbacks = Enum.count(properties, &is_nil(&1[:ast]))
 
     {guard_attempted, guard_fallbacks, trans_attempted, trans_fallbacks} =
-      Enum.reduce(actions, {0, 0, 0, 0}, fn a, {ga, gf, ta, tf} ->
+      actions
+      |> Enum.flat_map(&[&1 | &1[:branches] || []])
+      |> Enum.reduce({0, 0, 0, 0}, fn a, {ga, gf, ta, tf} ->
         guard_present = not is_nil(a[:guard])
         guard_missing = guard_present and is_nil(a[:guard_ast])
         trans = a[:transitions] || []
@@ -335,10 +351,16 @@ defmodule TLX.Importer.TlaParser do
     end
   end
 
+  # {name, body, layout}. The layout keeps the columns, which carry the meaning of
+  # lists of `/\\` and `\\/`.
   defp extract_operators(tokens) do
-    tokens
-    |> Enum.filter(&match?({:operator, _}, &1))
-    |> Enum.map(fn {:operator, [name, body]} -> {name, String.trim(body)} end)
+    for {:operator, [name | parts]} <- tokens do
+      {before, [body]} = Enum.split(parts, -1)
+      before = Enum.join([name | before])
+      offset = if before =~ "\n", do: "", else: String.duplicate(" ", String.length(before))
+      text = body |> String.split("\n") |> Enum.map_join("\n", &String.trim/1) |> String.trim()
+      {name, text, offset <> body}
+    end
   end
 
   # What the grammar could not read must not disappear in silence.
@@ -356,54 +378,63 @@ defmodule TLX.Importer.TlaParser do
     Enum.reject(with_parameters ++ [unread], &(&1 == ""))
   end
 
+  # Returns the initial values, and the other constraints.
   defp extract_init(operators) do
     case List.keyfind(operators, "Init", 0) do
-      {"Init", body} ->
-        body
-        |> String.split("\n")
-        |> Enum.map(&String.trim/1)
-        |> Enum.filter(&String.starts_with?(&1, "/\\"))
-        |> Enum.map(&String.replace_leading(&1, "/\\ ", ""))
+      {"Init", _, layout} ->
+        {values, others} =
+          layout |> TlaAction.conjuncts() |> Enum.split_with(&(&1 =~ ~r/\A\w+\s*=(?!>)/))
+
+        {values,
+         for(text <- others, text != "TRUE", do: %{expr: text, ast: try_parse_expr(text)})}
 
       _ ->
-        []
+        {[], []}
     end
   end
 
   defp extract_next(operators) do
     case List.keyfind(operators, "Next", 0) do
-      {"Next", body} ->
-        Regex.scan(~r/\\\/ (\w+)/, body)
-        |> Enum.map(fn [_, name] -> name end)
-
-      _ ->
-        []
+      {"Next", _, layout} -> Enum.filter(TlaAction.disjuncts(layout), &(&1 =~ ~r/\A\w+\z/))
+      _ -> []
     end
   end
 
-  defp extract_actions(operators) do
-    skip = ~w(Init Next Spec Fairness vars type_ok TypeOK)
-
-    operators
-    |> Enum.filter(fn {name, body} ->
-      name not in skip and String.contains?(body, "'")
-    end)
-    |> Enum.map(fn {name, body} -> parse_action(name, body) end)
+  # Next can hold more than a choice between actions.
+  defp unread_next(operators) do
+    for {"Next", _, layout} <- operators,
+        text <- TlaAction.disjuncts(layout),
+        not (text =~ ~r/\A(\w+|UNCHANGED \w+)\z/),
+        do: {"part of Next", text}
   end
 
-  defp extract_invariants(operators) do
-    skip = ~w(Init Next Spec Fairness vars type_ok TypeOK)
+  defp extract_actions(operators, fairness) do
+    for {name, body, layout} <- operators,
+        name not in @own_names,
+        primed?(body),
+        reduce: {[], []} do
+      {actions, unread} ->
+        case TlaAction.read(name, layout) do
+          {:ok, action} -> {actions ++ [Map.put(action, :fairness, fairness[name])], unread}
+          :error -> {actions, unread ++ [{"action #{name}", body}]}
+        end
+    end
+  end
 
+  defp primed?(body), do: String.contains?(body, "'")
+
+  defp extract_invariants(operators) do
     operators
-    |> Enum.filter(fn {name, body} ->
-      name not in skip and
-        not String.contains?(body, "'") and
+    |> Enum.filter(fn {name, body, _} ->
+      name not in @own_names and
+        not primed?(body) and
         not String.contains?(body, "WF_") and
         not String.contains?(body, "SF_") and
         not temporal_body?(body)
     end)
-    |> Enum.map(fn {name, body} ->
-      %{name: name, expr: body, ast: try_parse_expr(body)}
+    |> Enum.map(fn {name, _, layout} ->
+      text = TlaAction.expression(layout)
+      %{name: name, expr: text, ast: try_parse_expr(text)}
     end)
   end
 
@@ -412,18 +443,17 @@ defmodule TLX.Importer.TlaParser do
   # filter that previously excluded temporal-bearing operators from
   # invariants — now they're correctly classified as properties.
   defp extract_properties(operators) do
-    skip = ~w(Init Next Spec Fairness vars type_ok TypeOK)
-
     operators
-    |> Enum.filter(fn {name, body} ->
-      name not in skip and
-        not String.contains?(body, "'") and
+    |> Enum.filter(fn {name, body, _} ->
+      name not in @own_names and
+        not primed?(body) and
         not String.contains?(body, "WF_") and
         not String.contains?(body, "SF_") and
         temporal_body?(body)
     end)
-    |> Enum.map(fn {name, body} ->
-      %{name: name, expr: body, ast: try_parse_expr(body)}
+    |> Enum.map(fn {name, _, layout} ->
+      text = TlaAction.expression(layout)
+      %{name: name, expr: text, ast: try_parse_expr(text)}
     end)
   end
 
@@ -449,63 +479,4 @@ defmodule TLX.Importer.TlaParser do
 
   defp truncate(s, max) when byte_size(s) <= max, do: s
   defp truncate(s, max), do: binary_part(s, 0, max) <> "…"
-
-  defp parse_action(name, body) do
-    lines =
-      body
-      |> String.split("\n")
-      |> Enum.map(&String.trim/1)
-      |> Enum.reject(&(&1 == ""))
-
-    guard_lines =
-      Enum.filter(lines, fn line ->
-        String.starts_with?(line, "/\\") and not String.contains?(line, "'") and
-          not String.contains?(line, "UNCHANGED")
-      end)
-
-    transition_lines =
-      Enum.filter(lines, fn line ->
-        String.contains?(line, "'") and not String.contains?(line, "UNCHANGED")
-      end)
-
-    conjunct_bodies =
-      guard_lines
-      |> Enum.map(&String.replace_leading(&1, "/\\ ", ""))
-      |> Enum.map(&String.trim/1)
-
-    guard =
-      case conjunct_bodies do
-        [] -> nil
-        _ -> Enum.join(conjunct_bodies, " and ")
-      end
-
-    guard_ast = build_guard_ast(conjunct_bodies)
-
-    transitions =
-      transition_lines
-      |> Enum.map(fn line ->
-        case Regex.run(~r|/\\\s+(\w+)'\s*=\s*(.+)|, line) do
-          [_, var, expr] ->
-            trimmed = String.trim(expr)
-            %{variable: var, expr: trimmed, ast: try_parse_expr(trimmed)}
-
-          _ ->
-            nil
-        end
-      end)
-      |> Enum.reject(&is_nil/1)
-
-    %{name: name, guard: guard, guard_ast: guard_ast, transitions: transitions}
-  end
-
-  defp build_guard_ast([]), do: nil
-
-  defp build_guard_ast(conjunct_bodies) do
-    parsed = Enum.map(conjunct_bodies, &ExprParser.parse/1)
-
-    if Enum.all?(parsed, &match?({:ok, _}, &1)) do
-      asts = Enum.map(parsed, fn {:ok, ast} -> ast end)
-      Enum.reduce(tl(asts), hd(asts), fn rhs, acc -> {:and, [], [acc, rhs]} end)
-    end
-  end
 end

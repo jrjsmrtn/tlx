@@ -96,3 +96,8 @@ architectural:
     file: 0020-brackets-do-not-rely-on-precedence.md
     title: "Brackets Do Not Rely on Precedence"
     status: Accepted
+
+  - id: 21
+    file: 0021-importers-refuse-what-they-cannot-hold.md
+    title: "Importers Refuse What They Cannot Hold"
+    status: Accepted

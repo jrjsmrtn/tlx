@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.13] - 2027-01-02
+
+**Import your files again if you used `mix tlx.import`.** Both importers left things out without saying so, also from TLA+ that TLX wrote. Two branches of an action became two values for one variable, and the guard of a branch, `pick`, `initial` and fairness were lost. `mix tlx.check` and the simulator are not affected.
+
+**A spec can stop compiling** when it binds a name that is already taken, as in `forall(:n, ...)` next to a variable `:n`. TLC refused such a spec. One that was only ever simulated has to rename the bound name.
+
+### Fixed (Sprint 78, part 2 — nothing lost in silence)
+
+- The TLA+ importer reads branches, `pick`, `initial` constraints, fairness, and lists laid out in columns. See ADR-0021.
+- Both importers read `EXTENDS`, and maps and records as initial values.
+- Both importers import an action whole or report it whole. The PlusCal importer took the assignments of an `if` without its condition.
+- The PlusCal importer reads `f[x] := v`, and definitions of several lines. It reports `print`, `assert`, `goto`, `call`, the order of labels, and the text around the algorithm.
+- A string stays a string when imported. Only PlusCal from v0.5.10 and earlier has atoms written as strings.
+- The Elixir and symbols outputs write `pick`, `initial` and `refines`. An action with a `pick` lost its assignments.
+- A default map with keys that are not atoms, such as `%{1 => 0}`, gave TLA+ that does not parse. It is written as `(1 :> 0)`.
+- A default of `%{}` failed in TLC when the spec had a variable called `x`.
+- Three tutorials asked for TLX 0.4.
+
+### Added (Sprint 78, part 2)
+
+- `mix tlx.emit --cfg FILE` also writes the configuration for TLC, for TLA+ and PlusCal.
+- Compile errors for a bound name that is taken, and for a default map that mixes kinds of keys.
+
 ## [0.5.12] - 2027-01-02
 
 **Results can change. Run `mix tlx.check` again on every spec that nests operators.** TLX dropped brackets: `(qty + 1) * 10` was written as `qty + 1 * 10`. TLC then checked another expression, and could report no error for a broken invariant. Every version on Hex is affected. The simulator had its own fault with `div`, `rem` and `range`, listed below.

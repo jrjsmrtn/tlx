@@ -15,6 +15,7 @@ mix tlx.emit MySpec --format plantuml      # PlantUML state diagram
 mix tlx.emit MySpec --format d2            # D2 (Terrastruct) state diagram
 mix tlx.emit MySpec --format symbols       # TLX DSL with math symbols
 mix tlx.emit MySpec --output spec.tla      # write to file
+mix tlx.emit MySpec --output spec.tla --cfg spec.cfg   # and the configuration for TLC
 ```
 
 **Flags:**
@@ -91,7 +92,7 @@ mix tlx.import spec.tla --verbose           # print parse-coverage summary
 | `--output`, `-o`  | stdout  | Write to file instead of stdout                       |
 | `--verbose`, `-v` | `false` | Print parse-coverage summary (TLA+ only) after import |
 
-Per [ADR-0013](../adr/0013-importer-scope-lossless-for-tlx-output.md), round-trip for TLX-emitted output is lossless (every expression parses to structured AST), except for processes. Hand-written TLA+ is best-effort: constructs outside the parser's grammar fall back to raw-string capture with a `Logger.warning`. An expression that cannot be translated, and a definition that is not read, become comments, never code. The `--verbose` summary reports attempted vs fallback counts per category.
+Per [ADR-0013](../adr/0013-importer-scope-lossless-for-tlx-output.md), round-trip for TLX-emitted output is lossless (every expression parses to structured AST), except for processes. Hand-written TLA+ is best-effort: constructs outside the parser's grammar fall back to raw-string capture with a `Logger.warning`. An expression that cannot be translated, and a definition that is not read, become comments, never code. An action is imported whole or not at all, because part of an action means something else ([ADR-0021](../adr/0021-importers-refuse-what-they-cannot-hold.md)). The `--verbose` summary reports attempted vs fallback counts per category.
 
 ## Extraction Tasks
 

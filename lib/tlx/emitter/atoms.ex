@@ -151,8 +151,13 @@ defmodule TLX.Emitter.Atoms do
   defp default_atoms(%MapSet{} = value),
     do: value |> MapSet.to_list() |> Enum.flat_map(&default_atoms/1)
 
-  # Map keys are field names.
-  defp default_atoms(%{} = value), do: value |> Map.values() |> Enum.flat_map(&default_atoms/1)
+  # Atom keys are field names.
+  defp default_atoms(%{} = value) do
+    Enum.flat_map(value, fn {key, value} ->
+      if(is_atom(key), do: [], else: default_atoms(key)) ++ default_atoms(value)
+    end)
+  end
+
   defp default_atoms(_value), do: []
 
   # --- Expressions ---

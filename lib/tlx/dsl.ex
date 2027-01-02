@@ -373,6 +373,8 @@ defmodule TLX.Dsl do
     transformers: [
       TLX.Transformers.ClosedAtoms,
       TLX.Transformers.CheckNames,
+      TLX.Transformers.BoundNames,
+      TLX.Transformers.MapKeys,
       TLX.Transformers.TypeOK
     ],
     verifiers: [

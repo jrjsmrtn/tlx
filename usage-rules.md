@@ -86,7 +86,7 @@ All extraction tasks accept `--output file.ex` and `--format pattern|codegen`.
 
 ### Emit and verify
 
-- `mix tlx.emit MySpec --format tla|pluscal-c|pluscal-p|elixir|dot|mermaid|plantuml|d2|symbols` — emit specification or diagram
+- `mix tlx.emit MySpec --format tla|pluscal-c|pluscal-p|elixir|dot|mermaid|plantuml|d2|symbols` — emit specification or diagram. `--cfg FILE` also writes the TLC configuration
 - `mix tlx.check MySpec` — emit TLA+, run TLC
 - `mix tlx.simulate MySpec --runs 100` — Elixir random walk simulation (refuses `initial`; bind constants with `--constant max=3`)
 - `mix tlx.import spec.tla --format tla|pluscal` — import TLA+/PlusCal to TLX DSL

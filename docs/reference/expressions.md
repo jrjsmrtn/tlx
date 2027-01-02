@@ -37,6 +37,15 @@ from the `Integers` module, which TLX always extends.
 A nested expression keeps its meaning. TLX adds brackets to the TLA+, and sometimes
 more than you wrote: `e(a + b * c)` gives `a + (b * c)`.
 
+## Names of Bound Variables
+
+`forall`, `exists`, `choose`, `filter`, `set_map`, `fn_of`, `select_seq`, `let_in` and
+`pick` bind a name. In TLA+, one name cannot hide another, so these are compile errors:
+
+- the name of a variable, a constant or an atom that the spec uses
+- the name of an action, an invariant or a property that comes earlier in the file
+- the same name again, inside the first one
+
 ## Conditionals
 
 Elixir's `if` works inside `e()`:

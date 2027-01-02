@@ -4,7 +4,7 @@
 defmodule TLX.MixProject do
   use Mix.Project
 
-  @version "0.5.12"
+  @version "0.5.13"
 
   def project do
     [

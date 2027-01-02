@@ -29,7 +29,7 @@ defmodule TLX.Emitter.PlusCal do
 
     [
       "---- MODULE #{name} ----",
-      "EXTENDS #{Enum.join([:Integers, :FiniteSets] ++ spec.extends, ", ")}\n",
+      "EXTENDS #{Enum.join([:Integers, :FiniteSets] ++ extends(spec), ", ")}\n",
       names_line("CONSTANTS", spec.constants ++ spec.atoms),
       left_out_comment(spec),
       algorithm(name, spec, syntax),
@@ -382,6 +382,12 @@ defmodule TLX.Emitter.PlusCal do
   end
 
   defp value(value), do: Format.format_value(value, @symbols)
+
+  defp extends(spec) do
+    variables = spec.variables ++ Enum.flat_map(spec.processes, & &1.variables)
+    Enum.uniq(spec.extends ++ Format.modules_for(variables))
+  end
+
   defp assigned(expression), do: Format.format_assigned(expression, @symbols)
   defp expr(expression), do: Format.format_expr(expression, @symbols)
   defp set(set), do: Format.format_pick_set(set, @symbols)
