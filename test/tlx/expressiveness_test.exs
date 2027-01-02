@@ -488,7 +488,7 @@ defmodule TLX.ExpressivenessTest do
 
     extends([:Sequences])
 
-    variable(:history, [])
+    variable(:history, default: [])
 
     action :append_log do
       next(:history, e(concat(history, tuple([:log_entry]))))
@@ -500,7 +500,7 @@ defmodule TLX.ExpressivenessTest do
 
     extends([:Sequences])
 
-    variable(:trace, [])
+    variable(:trace, default: [])
 
     constant(:events)
 
@@ -510,7 +510,7 @@ defmodule TLX.ExpressivenessTest do
   defmodule TupleSpec do
     use TLX.Spec
 
-    variable(:message, [])
+    variable(:message, default: [])
 
     action :send do
       next(:message, e(tuple([:sender, :receiver, :payload])))
@@ -668,8 +668,8 @@ defmodule TLX.ExpressivenessTest do
 
     extends([:Sequences])
 
-    variable(:history, [])
-    variable(:positive, [])
+    variable(:history, default: [])
+    variable(:positive, default: [])
 
     action :filter do
       next(:positive, e(select_seq(:entry, history, entry > 0)))

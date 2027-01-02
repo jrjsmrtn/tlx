@@ -103,7 +103,7 @@ defmodule TLX.Importer.RoundTripTest do
   defmodule SetSpec do
     use TLX.Spec
 
-    variable(:flags, [])
+    variable(:flags, default: [])
 
     constant(:nodes)
 

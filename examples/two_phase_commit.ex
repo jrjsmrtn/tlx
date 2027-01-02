@@ -38,30 +38,35 @@ defmodule Examples.TwoPhaseCommit do
 
   # Phase 1: Coordinator initiates
   action :coord_start do
+    fairness :weak
     await(e(coord == :init))
     next :coord, :waiting
   end
 
   # Phase 1: Participants vote
   action :p1_vote_commit do
+    fairness :weak
     await(e(coord == :waiting and p1 == :working))
     next :p1, :prepared
     next :vote1, :commit
   end
 
   action :p1_vote_abort do
+    fairness :weak
     await(e(coord == :waiting and p1 == :working))
     next :p1, :aborted
     next :vote1, :abort
   end
 
   action :p2_vote_commit do
+    fairness :weak
     await(e(coord == :waiting and p2 == :working))
     next :p2, :prepared
     next :vote2, :commit
   end
 
   action :p2_vote_abort do
+    fairness :weak
     await(e(coord == :waiting and p2 == :working))
     next :p2, :aborted
     next :vote2, :abort
@@ -69,11 +74,13 @@ defmodule Examples.TwoPhaseCommit do
 
   # Phase 2: Coordinator decides
   action :coord_commit do
+    fairness :weak
     await(e(coord == :waiting and vote1 == :commit and vote2 == :commit))
     next :coord, :committed
   end
 
   action :coord_abort do
+    fairness :weak
     await(e(coord == :waiting and (vote1 == :abort or vote2 == :abort)))
     next :coord, :aborted
   end
@@ -110,7 +117,8 @@ defmodule Examples.TwoPhaseCommit do
   invariant :validity,
             e(not (coord == :committed and (vote1 == :abort or vote2 == :abort)))
 
-  # Liveness: coordinator eventually decides (needs fairness)
+  # Liveness: coordinator eventually decides. Without `fairness :weak` on the
+  # actions above, TLC rejects this: the protocol may simply stop.
   property :coord_decides,
            always(eventually(e(coord == :committed or coord == :aborted)))
 end

@@ -48,7 +48,8 @@ defmodule TLX.Transformers.TypeOK do
 
     all_transitions =
       Enum.flat_map(actions, fn action ->
-        action.transitions ++ Enum.flat_map(action.branches, & &1.transitions)
+        action.transitions ++
+          Enum.flat_map(action.branches ++ action.with_choices, & &1.transitions)
       end)
 
     Enum.reduce(all_transitions, var_defaults, &update_value_set/2)

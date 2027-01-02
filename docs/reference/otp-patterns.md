@@ -37,15 +37,28 @@ end
 
 **Multi-source transitions:**
 
-Events can have multiple `from` states using a list:
+List an event once for each `from` state:
 
 ```elixir
 events: [
-  cancel: [from: [:pending, :running], to: :cancelled]
+  cancel: [from: :pending, to: :cancelled],
+  cancel: [from: :running, to: :cancelled]
 ]
 ```
 
 This generates one action with branched guards.
+
+**Fairness:**
+
+An event can have `fairness: :weak` or `fairness: :strong`, which liveness properties need:
+
+```elixir
+events: [
+  finish: [from: :running, to: :done, fairness: :weak]
+]
+```
+
+An event cannot have the name of a state, because TLA+ defines both in one namespace.
 
 ## TLX.Patterns.OTP.GenServer
 
@@ -121,7 +134,7 @@ end
 **Generated entities:**
 
 - `variable :<child>_status, :running` for each child
-- `variable :restart_count, 0`
+- `variable :restart_count, 0`, incremented by each restart
 - `crash_<child>` and `restart_<child>` actions per child
 - `escalate` action when restart_count reaches max_restarts
 - `invariant :bounded_restarts` — restart_count within bounds

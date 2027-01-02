@@ -86,7 +86,12 @@ if Code.ensure_loaded?(Credo.Check) do
         []
       else
         {_, {values, names}} = Macro.prewalk(statements, {[], []}, &visit/2)
-        values |> Atoms.in_expression(names) |> Enum.uniq() |> Enum.sort()
+
+        values
+        |> Atoms.in_expression(names)
+        |> Enum.uniq()
+        |> Enum.reject(&is_nil/1)
+        |> Enum.sort()
       end
     end
 

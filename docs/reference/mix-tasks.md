@@ -54,16 +54,21 @@ Run Elixir random walk simulations. No Java required.
 ```bash
 mix tlx.simulate MySpec
 mix tlx.simulate MySpec --runs 1000 --steps 50
+mix tlx.simulate MySpec --constant 'max=3' --model-values 'nodes=n1,n2'
 ```
 
 **Flags:**
 
-| Flag      | Default | Description            |
-| --------- | ------- | ---------------------- |
-| `--runs`  | `100`   | Number of random walks |
-| `--steps` | `100`   | Maximum steps per walk |
+| Flag                   | Default | Description                                               |
+| ---------------------- | ------- | --------------------------------------------------------- |
+| `--runs`               | `1000`  | Number of random walks                                    |
+| `--steps`              | `100`   | Maximum steps per walk                                    |
+| `--constant`, `-c`     | none    | Bind a constant to a number, boolean or name (repeatable) |
+| `--model-values`, `-m` | none    | Bind a constant to a set (repeatable)                     |
 
 The simulator picks random enabled actions at each step, checks invariants after every transition, and prints counterexample traces on violation.
+
+It stops with an error for a spec it cannot run, rather than reporting OK: one with processes or `initial` constraints, a variable with no initial value, or an unknown expression. Use `mix tlx.check` for those.
 
 ## mix tlx.import
 
@@ -189,10 +194,14 @@ mix tlx.watch MySpec --include examples
 
 **Flags:**
 
-| Flag              | Default | Description                                              |
-| ----------------- | ------- | -------------------------------------------------------- |
-| `--runs`, `-r`    | `100`   | Number of random walks per simulation                    |
-| `--steps`, `-s`   | `100`   | Maximum steps per walk                                   |
-| `--include`, `-i` | none    | Load .ex files from an additional directory (repeatable) |
+| Flag                   | Default | Description                                              |
+| ---------------------- | ------- | -------------------------------------------------------- |
+| `--runs`, `-r`         | `100`   | Number of random walks per simulation                    |
+| `--steps`, `-s`        | `100`   | Maximum steps per walk                                   |
+| `--include`, `-i`      | none    | Load .ex files from an additional directory (repeatable) |
+| `--constant`, `-c`     | none    | As in `mix tlx.simulate`                                 |
+| `--model-values`, `-m` | none    | As in `mix tlx.simulate`                                 |
+
+Needs the optional `file_system` dependency: `{:file_system, "~> 1.0", only: :dev}`.
 
 Re-compiles and re-simulates on every `.ex`/`.exs` file change. Press Ctrl-C to stop.

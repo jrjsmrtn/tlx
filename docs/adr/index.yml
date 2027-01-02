@@ -76,3 +76,8 @@ architectural:
     file: 0016-explicit-atoms-closed-declaration.md
     title: "Explicit Atoms: a Closed Declaration for Model Values"
     status: Accepted
+
+  - id: 17
+    file: 0017-nil-is-a-model-value.md
+    title: "nil Is a Model Value"
+    status: Accepted

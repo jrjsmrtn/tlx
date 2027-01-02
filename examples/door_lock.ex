@@ -11,9 +11,9 @@ defmodule Examples.DoorLock do
 
   ## States
 
-      locked ──unlock──▶ unlocked ──open──▶ open
-        ▲                   ▲                 │
-        └───lock────────────┘────close────────┘
+      locked ──unlock──▶ unlocked ──open_door──▶ open
+        ▲                 │  ▲                   │
+        └──────lock───────┘  └────close_door─────┘
 
   ## Usage
 
@@ -26,11 +26,12 @@ defmodule Examples.DoorLock do
     initial: :locked,
     events: [
       unlock: [from: :locked, to: :unlocked],
-      open: [from: :unlocked, to: :open],
-      close: [from: :open, to: :unlocked],
-      lock: [from: :unlocked, to: :locked]
+      open_door: [from: :unlocked, to: :open],
+      close_door: [from: :open, to: :unlocked, fairness: :weak],
+      # Strong, because opening the door again and again disables `lock`.
+      lock: [from: :unlocked, to: :locked, fairness: :strong]
     ]
 
-  property :can_always_lock,
+  property :always_locked_again,
            always(eventually(e(state == :locked)))
 end

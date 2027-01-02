@@ -14,7 +14,7 @@ defmodule ConnectionSpec do
     initial: :disconnected,
     events: [
       connect: [from: :disconnected, to: :connecting],
-      connected: [from: :connecting, to: :connected],
+      establish: [from: :connecting, to: :connected],
       disconnect: [from: :connected, to: :disconnected],
       timeout: [from: :connecting, to: :disconnected]
     ]

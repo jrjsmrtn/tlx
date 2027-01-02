@@ -18,9 +18,9 @@ A Spark DSL for writing TLA+/PlusCal specifications, with TLA+ emission for TLC 
 ## Current Development Status
 
 - **Latest Release**: v0.5.7
-- **Status**: Active — 5 examples, 663 unit + 96 integration tests, Diátaxis docs complete
-- **Completed sprints**: 1-74 + refinement (ADR-0013 round-trip track shipped)
-- **Proposed sprints**: 44 (state/transition coverage tooling)
+- **Status**: Active — 9 example specs, 720 unit + 100 integration tests, Diátaxis docs complete
+- **Completed sprints**: 1-75 + refinement (ADR-0013 round-trip track shipped)
+- **Proposed sprints**: 76 (processes, simultaneous assignment in PlusCal), 44 (state/transition coverage tooling)
 
 ## Foundational ADRs
 
@@ -138,6 +138,8 @@ Key TLA+/PlusCal concepts mapped to DSL constructs:
 - Text emitters delegate formatting to `TLX.Emitter.Format` with symbol tables
 - Diagram emitters (DOT, Mermaid, PlantUML, D2) share `TLX.Emitter.Graph` for state/edge extraction
 - The `{:expr, quoted}` wrapper carries Elixir AST through Spark schema validation without interpretation
+- `nil` is a model value (ADR-0017); `TLX.Variable.has_default?` tells a `nil` default from no default
+- The simulator raises for anything it cannot run. Add a row to `test/support/verdict_specs.ex` for each new construct: the simulator and TLC must both give its verdict
 - Atom values are auto-declared as TLA+ CONSTANTS via `TLX.Emitter.Atoms`; an `atoms` list makes them closed, enforced by `TLX.Transformers.ClosedAtoms`. The opt-in Credo check `TLX.Credo.Check.ExplicitAtoms` recommends the list; it reads source, because `mix credo` does not compile the project
 - Refinement uses TLA+ INSTANCE/WITH with auto-generated identity mappings for abstract spec atoms
 - Spark re-raises verifier exceptions, so a crash in a TLX verifier shows up as `Exception while verifying` with a trace inside Spark. Call `Verifier.verify(Spec.spark_dsl_config())` directly to see the real one

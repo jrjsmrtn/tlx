@@ -35,7 +35,7 @@ defmodule TLX.Integration.RoundTripMatrixTest do
   defmodule SetsSpec do
     use TLX.Spec
 
-    variable(:members, [])
+    variable(:members, default: [])
     constant(:nodes)
 
     action :noop do
@@ -49,7 +49,7 @@ defmodule TLX.Integration.RoundTripMatrixTest do
   defmodule QuantifierSpec do
     use TLX.Spec
 
-    variable(:votes, [])
+    variable(:votes, default: [])
     constant(:voters)
 
     action :noop do

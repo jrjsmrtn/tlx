@@ -7,6 +7,7 @@ defmodule TLX.Emitter.TLA do
   """
 
   alias Spark.Dsl.Extension
+  alias TLX.Action
   alias TLX.Emitter.Atoms
   alias TLX.Emitter.Format
 
@@ -99,7 +100,7 @@ defmodule TLX.Emitter.TLA do
   defp emit_init(variables, init_constraints) do
     var_clauses =
       variables
-      |> Enum.filter(&(&1.default != nil))
+      |> Enum.filter(& &1.has_default?)
       |> Enum.map(fn var ->
         "    /\\ #{Atom.to_string(var.name)} = #{format_value(var.default)}"
       end)
@@ -126,6 +127,8 @@ defmodule TLX.Emitter.TLA do
   end
 
   defp emit_action(action, all_variables) do
+    Action.reject_branch_with_pick!(action)
+
     cond do
       action.branches != [] -> emit_branched_action(action, all_variables)
       action.with_choices != [] -> emit_with_action(action, all_variables)
@@ -149,7 +152,10 @@ defmodule TLX.Emitter.TLA do
         branch_guard =
           if branch.guard, do: ["/\\ #{format_expr(branch.guard)}"], else: []
 
-        transitions = format_branch_transitions(branch.transitions, all_variables)
+        # The action's own transitions happen whichever branch is taken.
+        transitions =
+          format_branch_transitions(action.transitions ++ branch.transitions, all_variables)
+
         parts = branch_guard ++ transitions
         # Join with indent aligned to after "/\ \/ "
         Enum.join(parts, "\n          ")
@@ -164,22 +170,18 @@ defmodule TLX.Emitter.TLA do
   defp emit_with_action(action, all_variables) do
     guard_parts = if action.guard, do: [format_guard(action.guard)], else: []
 
-    with_parts =
-      Enum.map(action.with_choices, fn wc ->
-        var = Atom.to_string(wc.variable)
-        set = format_set_ref(wc.set)
-        transitions = format_transitions(wc.transitions, all_variables)
-        inner = Enum.join(transitions, "\n")
-        "    /\\ \\E #{var} \\in #{set} :\n#{indent_lines(inner, 4)}"
+    # One nested quantifier, so that every variable is set or left unchanged once.
+    quantifiers =
+      Enum.map_join(action.with_choices, " ", fn wc ->
+        "\\E #{Atom.to_string(wc.variable)} \\in #{Format.format_pick_set(wc.set, @symbols)} :"
       end)
 
-    body = guard_parts ++ with_parts
+    transitions = action.transitions ++ Enum.flat_map(action.with_choices, & &1.transitions)
+    inner = transitions |> format_transitions(all_variables) |> Enum.join("\n")
+
+    body = guard_parts ++ ["    /\\ #{quantifiers}\n#{indent_lines(inner, 4)}"]
     "#{Atom.to_string(action.name)} ==\n#{Enum.join(body, "\n")}\n"
   end
-
-  defp format_set_ref(set) when is_atom(set), do: Atom.to_string(set)
-  defp format_set_ref({:expr, ast}), do: format_ast(ast)
-  defp format_set_ref(other), do: inspect(other)
 
   defp indent_lines(text, spaces) do
     prefix = String.duplicate(" ", spaces)
@@ -365,8 +367,7 @@ defmodule TLX.Emitter.TLA do
   defp format_temporal({:expr, ast}), do: format_ast(ast)
   defp format_temporal(other), do: format_expr(other)
 
-  defp format_guard({:expr, expr}), do: "    /\\ #{format_ast(expr)}"
-  defp format_guard(other), do: "    /\\ #{inspect(other)}"
+  defp format_guard(guard), do: "    /\\ #{format_expr(guard)}"
 
   defp format_expr(expr), do: Format.format_expr(expr, @symbols)
   defp format_ast(ast), do: Format.format_ast(ast, @symbols)

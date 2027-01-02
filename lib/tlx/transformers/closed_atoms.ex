@@ -52,7 +52,8 @@ defmodule TLX.Transformers.ClosedAtoms do
   end
 
   defp unlisted(dsl_state, declared) do
-    allowed = declared ++ Atoms.inherited_names(dsl_state)
+    # `nil` is part of the language, so it needs no listing.
+    allowed = [nil | declared ++ Atoms.inherited_names(dsl_state)]
 
     case Atoms.used(dsl_state) -- allowed do
       [] ->
