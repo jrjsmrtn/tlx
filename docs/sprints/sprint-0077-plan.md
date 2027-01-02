@@ -2,7 +2,7 @@
 
 **Target Version**: v0.5.10 for the importer fix, v0.5.11 for the rest
 **Phase**: Model Checking Correctness
-**Status**: Planned
+**Status**: Part 1 released in v0.5.10, part 2 planned
 
 ## Goal
 
