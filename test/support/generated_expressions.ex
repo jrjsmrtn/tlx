@@ -42,7 +42,16 @@ defmodule TLX.GeneratedExpressions do
     "cardinality(difference(set_of([1, 2]), difference(set_of([1, 2]), set_of([1])))) == 1",
     "in_set(n, union(set_of([1]), set_of([2])))",
     "in_set(n, range(1, n + 1))",
-    "at(fn_of(:p, set_of([1]), p), n) == 1"
+    "at(fn_of(:p, set_of([1]), p), n) == 1",
+    "in_set(not b, set_of([true, false]))",
+    "(not b) == false",
+    "cardinality(set_of([in_set(n, set_of([1])), b])) == 1",
+    "at(record(k1: not b, k2: 2), :k2) == 2",
+    "at(record(k1: n == 1, k2: 2), :k1)",
+    "record(k1: n + 1, k2: n) == record(k2: 1, k1: 2)",
+    "at(except(record(k1: 1, k2: 2), :k2, n), :k2) == 1",
+    "in_set(:k1, domain(record(k1: (if n > 0, do: 1, else: 2))))",
+    "cardinality(set_of([record(k1: 1), record(k1: n)])) == 1"
   ]
 
   def by_hand, do: Enum.map(@by_hand, &Code.string_to_quoted!/1)
@@ -104,7 +113,7 @@ defmodule TLX.GeneratedExpressions do
 
   @direct ~w(ite let_in at choose case_of implies equiv forall exists union intersect
              difference cardinality in_set set_of range filter set_map fn_of len append
-             tuple concat head except subset)a
+             tuple concat head except subset record domain)a
 
   defp direct({op, _, args}) when op in @direct and is_list(args),
     do: {op, [], Enum.map(args, &direct/1)}
@@ -121,7 +130,7 @@ defmodule TLX.GeneratedExpressions do
   # One line for each kind of expression
   # credo:disable-for-next-line Credo.Check.Refactor.CyclomaticComplexity
   defp int(d, scope) do
-    case :rand.uniform(19) do
+    case :rand.uniform(20) do
       n when n in 1..2 ->
         call(:+, [int(d - 1, scope), int(d - 1, scope)])
 
@@ -175,6 +184,9 @@ defmodule TLX.GeneratedExpressions do
 
       19 ->
         call(:head, [call(:concat, [call(:tuple, [[int(d - 1, scope)]]), sequence(d - 1, scope)])])
+
+      20 ->
+        record_value(&int(d - 1, &1), scope)
     end
   end
 
@@ -187,6 +199,13 @@ defmodule TLX.GeneratedExpressions do
       updated = call(:except, [function, index, value.(scope)])
       call(:at, [pick([function, updated]), index])
     end)
+  end
+
+  # The other key has a value of another kind.
+  defp record_value(value, scope) do
+    record = call(:record, [[k1: value.(scope), k2: bool(1, scope)]])
+    updated = call(:except, [record, :k1, value.(scope)])
+    call(:at, [pick([record, updated]), :k1])
   end
 
   defp sequence(d, scope) do
@@ -210,7 +229,7 @@ defmodule TLX.GeneratedExpressions do
   # One line for each kind of expression
   # credo:disable-for-next-line Credo.Check.Refactor.CyclomaticComplexity
   defp bool(d, scope) do
-    case :rand.uniform(14) do
+    case :rand.uniform(17) do
       1 ->
         call(:and, [bool(d - 1, scope), bool(d - 1, scope)])
 
@@ -249,6 +268,16 @@ defmodule TLX.GeneratedExpressions do
 
       13 ->
         call(:subset, [set(d - 1, scope), set(d - 1, scope)])
+
+      15 ->
+        record_value(&bool(d - 1, &1), scope)
+
+      16 ->
+        record = fn -> call(:record, [[k1: int(d - 1, scope), k2: bool(1, scope)]]) end
+        call(pick([:==, :!=]), [record.(), record.()])
+
+      17 ->
+        call(:in_set, [bool(d - 1, scope), call(:set_of, [[bool(d - 1, scope), bool(1, scope)]])])
     end
   end
 

@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+**A spec can stop compiling** when a key of a map or a `record` is also the name of a variable, a constant, an action, an invariant or a property. Rename one of them. A spec with an `atoms` list has to list its keys too.
+
+**Check again any spec that uses `domain` on a map with atom keys**, or that compares such a map with a `fn_of`. TLC could give a wrong OK. The same goes for `in_set(not x, s)`.
+
+### Fixed (Sprint 79 — atom keys mean the same everywhere)
+
+- Maps with atom keys, and `record`, can be read and changed in TLC. `at(m, :a)` and `except(m, :a, 1)` stopped it with an error. They are written as `(a :> 0 @@ b :> 1)`, because the keys of `[a |-> 0]` are strings. See ADR-0022.
+- `in_set(:a, domain(m))` was always false in TLC.
+- `in_set(not x, s)` was written as `~(x) \in s`, which TLA+ reads as `~(x \in s)`.
+- `(not x) == y` in `e(...)` was not valid TLA+, and the simulator refused it.
+- A set whose first member is a comparison, such as `set_of([in_set(x, s), y])`, was not valid TLA+.
+- The importers read `~x = y` as `(~x) = y`. In TLA+, it is `~(x = y)`. Import hand-written files again if they have one.
+- The Credo check `ExplicitAtoms` counts the keys of maps and records.
+
+### Changed (Sprint 79)
+
+- `at(m, "a")` on a map with atom keys no longer works in TLC. The simulator always refused it.
+- A `record` with the same key twice is a compile error.
+
 ## [0.5.13] - 2027-01-02
 
 **Import your files again if you used `mix tlx.import`.** Both importers left things out without saying so, also from TLA+ that TLX wrote. Two branches of an action became two values for one variable, and the guard of a branch, `pick`, `initial` and fairness were lost. `mix tlx.check` and the simulator are not affected.

@@ -23,7 +23,8 @@ defmodule TLX.Importer.ExprParser do
     * Range: `a..b`
     * Quantifiers: `\\E x \\in S : P`, `\\A x \\in S : P`, `CHOOSE x \\in S : P`
     * Functions: `f[x]` (application), `DOMAIN f`, `[f EXCEPT ![x]=v]`
-      (single- and multi-key), `[a \\|-> 1, b \\|-> 2]` (records)
+      (single- and multi-key), `[a \\|-> 1, b \\|-> 2]` and
+      `(a :> 1 @@ b :> 2)` (records)
     * Built-in calls: `Cardinality(S)`
 
   Sprints 56–58 cover extended arithmetic, tuples, Cartesian, function
@@ -143,6 +144,31 @@ defmodule TLX.Importer.ExprParser do
     |> parsec(:expr)
     |> concat(ws_opt)
     |> ignore(string(")"))
+  )
+
+  # A map with atom keys: `(a :> 1 @@ b :> 2)`, always in brackets, as TLX writes it.
+  defcombinatorp(
+    :map_expr,
+    ignore(string("("))
+    |> concat(ws_opt)
+    |> parsec(:map_pair)
+    |> repeat(
+      concat(ws_opt, ignore(string("@@")))
+      |> concat(ws_opt)
+      |> parsec(:map_pair)
+    )
+    |> concat(ws_opt)
+    |> ignore(string(")"))
+    |> reduce({__MODULE__, :build_record, []})
+  )
+
+  defcombinatorp(
+    :map_pair,
+    ident_name
+    |> concat(ws_opt)
+    |> ignore(string(":>"))
+    |> concat(ws_opt)
+    |> parsec(:expr)
   )
 
   # Quantifiers: both bounded (`\E x \in S : P`) and unbounded (`\E x : P`)
@@ -428,6 +454,7 @@ defmodule TLX.Importer.ExprParser do
       integer_lit,
       string_lit,
       parsec(:builtin_call),
+      parsec(:map_expr),
       parsec(:paren_expr),
       parsec(:curly_expr),
       parsec(:bracket_expr),
@@ -490,6 +517,9 @@ defmodule TLX.Importer.ExprParser do
     |> reduce({__MODULE__, :fold_postfix, []})
   )
 
+  # `~` is also here for the right side, as in `x = ~y`. On the left side, `:negation`
+  # reads it first.
+  #
   # Unary: ~ (negation), - (arithmetic), SUBSET UNION DOMAIN,
   # plus temporal prefixes `[]` (always) and `<>` (eventually).
   # Temporal prefixes bind tightly per TLA+ precedence: `[]P /\ Q` is
@@ -641,13 +671,25 @@ defmodule TLX.Importer.ExprParser do
     |> reduce({__MODULE__, :fold_left_binary, []})
   )
 
+  # `~x = y` is `~(x = y)`.
+  defcombinatorp(
+    :negation,
+    choice([
+      ignore(string("~"))
+      |> concat(ws_opt)
+      |> parsec(:negation)
+      |> reduce({__MODULE__, :build_unary_not, []}),
+      parsec(:comparison)
+    ])
+  )
+
   defcombinatorp(
     :conjunction,
-    parsec(:comparison)
+    parsec(:negation)
     |> repeat(
       concat(ws_opt, string("/\\"))
       |> concat(ws_opt)
-      |> parsec(:comparison)
+      |> parsec(:negation)
     )
     |> reduce({__MODULE__, :fold_left_binary, []})
   )
@@ -860,7 +902,8 @@ defmodule TLX.Importer.ExprParser do
   defp pairs_to_keyword([]), do: []
 
   defp pairs_to_keyword([name, expr | rest]) when is_atom(name) do
-    [{name, expr} | pairs_to_keyword(rest)]
+    key = Map.get(%{TRUE: true, FALSE: false}, name, name)
+    [{key, expr} | pairs_to_keyword(rest)]
   end
 
   @doc false

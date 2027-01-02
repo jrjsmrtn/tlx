@@ -4,8 +4,8 @@
 defmodule TLX.Transformers.MapKeys do
   @moduledoc """
   Rejects a default map that mixes kinds of keys, such as `%{1 => 0, "k" => 0}`. TLC
-  cannot compare such keys. Atom keys are the field names of a record, so they cannot
-  be mixed with others either.
+  cannot compare integers with strings. Atoms are refused with others too, so that a
+  map has one kind of key.
 
   This is a transformer because Spark only prints verifier errors as warnings.
   """
@@ -30,7 +30,7 @@ defmodule TLX.Transformers.MapKeys do
          DslError.exception(
            message:
              "The default of #{inspect(variable.name)} has a map that mixes kinds of keys. " <>
-               "Use only atoms, only integers or only strings: TLC cannot compare the others.",
+               "Use only atoms, only integers or only strings.",
            path: [:variables, variable.name],
            module: Transformer.get_persisted(dsl_state, :module)
          )}

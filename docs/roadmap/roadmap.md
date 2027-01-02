@@ -170,6 +170,7 @@ Sprint 16 — Proper parsers and AST-based code gen:
 
 | Sprint | Phase                      | Version | Summary                                                                                                           |
 | ------ | -------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------- |
+| 79     | Model Checking Correctness | v0.5.14 | Maps and records with atom keys work in TLC (ADR-0022); negation keeps its brackets                               |
 | 78     | Model Checking Correctness | v0.5.13 | Brackets keep the meaning of nested expressions (ADR-0020, v0.5.12); importers lose nothing in silence (ADR-0021) |
 | 77     | Model Checking Correctness | v0.5.11 | PlusCal gives the same answers as TLA+, processes included (ADR-0019); importer fixed in v0.5.10                  |
 | 76     | Model Checking Correctness | v0.5.9  | Processes per member in TLA+ and the simulator (ADR-0018); no code from imported files                            |

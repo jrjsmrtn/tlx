@@ -25,7 +25,7 @@ defmodule TLX.Credo.Check.ExplicitAtomsTest do
           {"as a variable default", "variable :state, :closed"},
           {"as a default option", "variable :state, type: :atom, default: :closed"},
           {"as a default in a block", "variable :state do\n  default :closed\nend"},
-          {"in a list or map default", "variable :state, %{a: [:closed]}"},
+          {"in a list or map default", "variable :state, %{1 => [:closed]}"},
           {"in next", "action :go do\n  next :state, :closed\nend"},
           {"in a conditional",
            "action :go do\n  next :s, e(if x > 1, do: :closed, else: 0)\nend"},
@@ -35,7 +35,8 @@ defmodule TLX.Credo.Check.ExplicitAtomsTest do
           {"in an initial constraint", "initial do\n  constraint(e(x == :closed))\nend"},
           {"in a picked set",
            "action :go do\n  pick :v, set_of([:closed]) do\n    next :x, 1\n  end\nend"},
-          {"in a record", "invariant :ok, e(r == record(field: :closed))"},
+          {"in a record", "invariant :ok, e(r == record(closed: 1))"},
+          {"as a key of a map default", "variable :state, %{closed: 1}"},
           {"in a refinement mapping", "refines Other do\n  mapping(:phase, :closed)\nend"},
           {"in a process", "process :p do\n  variable :local, :closed\nend"}
         ] do

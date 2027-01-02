@@ -46,27 +46,71 @@ defmodule TLX.Emitter.Atoms do
   specs it refines. Accepts a module or a Spark DSL state.
   """
   def used(spec) do
-    actions = Extension.get_entities(spec, [:actions])
-    processes = Extension.get_entities(spec, [:processes])
-    all_actions = actions ++ Enum.flat_map(processes, & &1.actions)
     names = MapSet.new(constant_names(spec) ++ variable_names(spec))
-
-    expressions =
-      Enum.flat_map(all_actions, &action_expressions/1) ++
-        Enum.flat_map(processes, &set_expression(&1.set)) ++
-        Enum.map(Extension.get_entities(spec, [:initial]), & &1.expr) ++
-        Enum.map(Extension.get_entities(spec, [:invariants]), & &1.expr) ++
-        Enum.map(Extension.get_entities(spec, [:properties]), & &1.expr) ++
-        Enum.flat_map(refinements(spec), fn ref -> Enum.map(ref.mappings, & &1.expr) end)
 
     defaults =
       for(v <- all_variables(spec), v.has_default?, atom <- default_atoms(v.default), do: atom)
 
-    (defaults ++ Enum.flat_map(expressions, &atoms(&1, names)))
+    (defaults ++ Enum.flat_map(expressions(spec), &atoms(&1, names)))
     |> Enum.reject(&MapSet.member?(names, &1))
     |> Enum.uniq()
     |> Enum.sort()
   end
+
+  defp expressions(spec) do
+    processes = Extension.get_entities(spec, [:processes])
+    actions = Extension.get_entities(spec, [:actions]) ++ Enum.flat_map(processes, & &1.actions)
+
+    Enum.flat_map(actions, &action_expressions/1) ++
+      Enum.flat_map(processes, &set_expression(&1.set)) ++
+      Enum.map(Extension.get_entities(spec, [:initial]), & &1.expr) ++
+      Enum.map(Extension.get_entities(spec, [:invariants]), & &1.expr) ++
+      Enum.map(Extension.get_entities(spec, [:properties]), & &1.expr) ++
+      Enum.flat_map(refinements(spec), fn ref -> Enum.map(ref.mappings, & &1.expr) end)
+  end
+
+  @doc "Returns the list of keys of each `record` in the expressions of a spec."
+  def records(spec), do: spec |> expressions() |> find_records()
+
+  @doc "Returns the keys of every `record` in these expressions."
+  def expression_keys(expressions), do: expressions |> find_records() |> List.flatten()
+
+  @doc """
+  Returns the atoms that a spec uses as keys, in a `record` or a default map. Unlike
+  `used/1`, it includes those that are also the name of a variable or a constant.
+  """
+  def keys(spec) do
+    defaults = for v <- all_variables(spec), v.has_default?, do: v.default
+
+    (List.flatten(records(spec)) ++ map_keys(defaults))
+    |> Enum.reject(&(&1 in @not_values))
+    |> Enum.uniq()
+  end
+
+  defp find_records({:record, meta, [pairs]}) when is_list(meta) and is_list(pairs),
+    do: find_records({:record, pairs})
+
+  defp find_records({:record, pairs} = term) when is_list(pairs) do
+    if Keyword.keyword?(pairs),
+      do: [Keyword.keys(pairs) | find_records(Keyword.values(pairs))],
+      else: find_records(Tuple.to_list(term))
+  end
+
+  defp find_records(term) when is_tuple(term), do: term |> Tuple.to_list() |> find_records()
+  defp find_records(terms) when is_list(terms), do: Enum.flat_map(terms, &find_records/1)
+  defp find_records(_term), do: []
+
+  @doc "Returns the atoms that are keys of a map somewhere in these default values."
+  def map_keys(%MapSet{} = set), do: set |> MapSet.to_list() |> map_keys()
+  def map_keys(list) when is_list(list), do: Enum.flat_map(list, &map_keys/1)
+
+  def map_keys(%{} = map) do
+    Enum.flat_map(map, fn {key, value} ->
+      if(is_atom(key), do: [key], else: map_keys(key)) ++ map_keys(value)
+    end)
+  end
+
+  def map_keys(_value), do: []
 
   @doc """
   Returns the atoms used as values in an expression, which may be quoted source
@@ -151,11 +195,8 @@ defmodule TLX.Emitter.Atoms do
   defp default_atoms(%MapSet{} = value),
     do: value |> MapSet.to_list() |> Enum.flat_map(&default_atoms/1)
 
-  # Atom keys are field names.
   defp default_atoms(%{} = value) do
-    Enum.flat_map(value, fn {key, value} ->
-      if(is_atom(key), do: [], else: default_atoms(key)) ++ default_atoms(value)
-    end)
+    Enum.flat_map(value, fn {key, value} -> default_atoms(key) ++ default_atoms(value) end)
   end
 
   defp default_atoms(_value), do: []
@@ -199,9 +240,12 @@ defmodule TLX.Emitter.Atoms do
   defp construct(:let_in, [name, binding, body], names),
     do: atoms(binding, names) ++ atoms(body, MapSet.put(names, name))
 
-  # Field names are not values
+  # A key is a value, also when something in scope has its name (ADR-0022).
   defp construct(:record, [pairs], names),
-    do: Enum.flat_map(pairs, fn {_field, value} -> atoms(value, names) end)
+    do: Enum.flat_map(pairs, fn {key, value} -> value_atom(key) ++ atoms(value, names) end)
+
+  # The source of a default map, which only the Credo check reads
+  defp construct(:%{}, [{_, _} | _] = pairs, names), do: pair_atoms(pairs, names)
 
   # Here both sides of a pair are expressions
   defp construct(:case_of, [clauses], names), do: pair_atoms(clauses, names)

@@ -10,6 +10,7 @@ defmodule TLX.Importer.Codegen do
   map from `TlaParser.parse/1` or `PlusCalParser.parse/1`.
   """
 
+  alias TLX.Emitter.Atoms
   alias TLX.Importer.Text
 
   @doc """
@@ -30,7 +31,7 @@ defmodule TLX.Importer.Codegen do
   An action can have `:branches`, `:picks` and `:fairness`.
   """
   def to_tlx(parsed) do
-    parsed = restore_constant_atoms(parsed)
+    parsed = parsed |> restore_constant_atoms() |> drop_key_constants()
 
     ["import TLX\n", "defspec #{name!(parsed.module_name || "ImportedSpec")} do"]
     |> Enum.concat(sections(parsed))
@@ -116,6 +117,56 @@ defmodule TLX.Importer.Codegen do
         other
     end)
   end
+
+  # In TLX, a key is an atom and cannot be a declared constant too (ADR-0022). A constant
+  # that is also used as a number or a set is not an atom, so it stays: the compiler then
+  # says that the name is taken.
+  defp drop_key_constants(parsed) do
+    asts = parsed |> Map.drop([:not_imported]) |> asts()
+
+    defaults =
+      Map.values(parse_init_defaults(parsed[:init] || [])) ++
+        for(p <- parsed[:processes] || [], v <- p[:variables] || [], v[:default], do: v.default)
+
+    maps = for text <- defaults, {:ok, value} <- [parse_default(String.trim(text))], do: value
+    keys = MapSet.new(Atoms.expression_keys(asts) ++ Atoms.map_keys(maps))
+    others = MapSet.new(not_atoms(asts))
+
+    Map.update(parsed, :constants, [], fn constants ->
+      Enum.reject(constants, fn name ->
+        Enum.any?(keys, &(to_string(&1) == name)) and not MapSet.member?(others, name)
+      end)
+    end)
+  end
+
+  defp asts(%{} = map) do
+    Enum.flat_map(map, fn {key, value} ->
+      if key in [:ast, :guard_ast, :set_ast], do: [value], else: asts(value)
+    end)
+  end
+
+  defp asts(list) when is_list(list), do: Enum.flat_map(list, &asts/1)
+  defp asts(_other), do: []
+
+  @numeric [:+, :-, :*, :div, :rem, :**, :<, :<=, :>, :>=, :range]
+  @sets [:union, :intersect, :difference, :subset, :cardinality, :power_set, :fn_set, :cross]
+  @over_set [:forall, :exists, :choose, :filter, :set_map, :fn_of]
+
+  # The names of constants in a place where no atom can be
+  defp not_atoms({op, _, args}) when op in @numeric or op in @sets,
+    do: names(args) ++ not_atoms(args)
+
+  defp not_atoms({op, _, [_, set | _] = args}) when op in @over_set or op == :in_set,
+    do: names([set]) ++ not_atoms(args)
+
+  defp not_atoms(term) when is_tuple(term), do: term |> Tuple.to_list() |> not_atoms()
+  defp not_atoms(terms) when is_list(terms), do: Enum.flat_map(terms, &not_atoms/1)
+  defp not_atoms(_term), do: []
+
+  defp names(args) when is_list(args),
+    do: for(name <- args, is_atom(name), do: Atom.to_string(name))
+
+  defp names(_args), do: []
 
   @doc """
   Generate a TLX spec skeleton from GenStateMachine callback info.

@@ -59,6 +59,21 @@ defmodule TLX.Emitter.BracketsTest do
              "IF a THEN IF b THEN 1 ELSE 2 ELSE 3"
   end
 
+  # TLC finds these too, in the integration tests.
+  test "a member of a set, a negated operand and a value of a map get brackets" do
+    for {source, text} <- [
+          {"set_of([in_set(n, s), b])", "{(n \\in s), b}"},
+          {"in_set(not b, s)", "(~(b)) \\in s"},
+          {"(not b) == c", "(~(b)) = c"},
+          {"not b and c", "(~(b) /\\ c)"},
+          {"record(k1: not b, k2: n == 1)", "(k1 :> (~(b)) @@ k2 :> (n = 1))"},
+          {"record(k1: n + 1, k2: [1])", "(k1 :> (n + 1) @@ k2 :> << 1 >>)"}
+        ] do
+      {{:expr, ast}, _} = Code.eval_string("import TLX.Expr\ne(#{source})")
+      assert Format.format_ast(ast, Format.tla_symbols()) == text
+    end
+  end
+
   test "generated expressions come back from TLA+ unchanged" do
     # The parser does not read LET, which the importers report in a comment.
     expressions = Enum.reject(GeneratedExpressions.list(@count, 1), &let?/1)
@@ -116,6 +131,10 @@ defmodule TLX.Emitter.BracketsTest do
   # Without line numbers, and with the one way of writing each of these
   defp same(ast) do
     Macro.prewalk(ast, fn
+      # Elixir puts a block around `not x` in brackets.
+      {:__block__, _, [{:not, _, args}]} -> {:not, [], args}
+      # An atom has no mark in TLA+. The importers know it from the constants.
+      {key, _, context} when key in [:k1, :k2] and is_atom(context) -> key
       {:if, _, [condition, branches]} -> {:ite, [], [condition, branches[:do], branches[:else]]}
       {name, _, context} when is_atom(context) -> {name, [], nil}
       {name, _, args} -> {name, [], args}
