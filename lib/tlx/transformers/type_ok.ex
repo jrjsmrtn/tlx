@@ -28,9 +28,17 @@ defmodule TLX.Transformers.TypeOK do
       {:ok, dsl_state}
     else
       all_actions = actions ++ Enum.flat_map(processes, &(&1.actions || []))
-      value_map = collect_values(variables, all_actions)
+      names = Enum.map(variables, & &1.name)
+      global = variables |> collect_values(all_actions) |> Map.take(names) |> clauses()
 
-      case build_type_ok(value_map) do
+      local =
+        for process <- processes,
+            clauses =
+              process.variables |> collect_values(process.actions) |> local_clauses(process),
+            clauses != [],
+            do: {process.set, clauses}
+
+      case build_type_ok(global, local) do
         nil -> {:ok, dsl_state}
         invariant -> {:ok, Transformer.add_entity(dsl_state, [:invariants], invariant)}
       end
@@ -76,26 +84,43 @@ defmodule TLX.Transformers.TypeOK do
   defp enum_value?(value) when is_atom(value) and value not in [nil, true, false], do: true
   defp enum_value?(_), do: false
 
-  defp build_type_ok(value_map) do
-    clauses =
-      value_map
-      |> Enum.filter(fn {_var, values} -> values != nil and MapSet.size(values) >= 2 end)
-      |> Enum.sort_by(&elem(&1, 0))
+  # A process also assigns global variables. They are checked with the others.
+  defp local_clauses(value_map, process) do
+    value_map |> Map.take(TLX.Processes.variable_names(process)) |> clauses()
+  end
 
-    case clauses do
-      [] ->
-        nil
+  defp clauses(value_map) do
+    value_map
+    |> Enum.filter(fn {_var, values} -> values != nil and MapSet.size(values) >= 2 end)
+    |> Enum.sort_by(&elem(&1, 0))
+  end
 
-      _ ->
-        expr = build_conjunction(clauses)
+  defp build_type_ok([], []), do: nil
+  defp build_type_ok(global, []), do: invariant(build_conjunction(global))
 
-        %TLX.Invariant{
-          name: :type_ok,
-          expr: expr,
-          __identifier__: :type_ok
-        }
+  # A variable of a process has one value for each member.
+  defp build_type_ok(global, local) do
+    members =
+      for {set, clauses} <- local do
+        {:forall, :self, set, {:expr, all_of(Enum.map(clauses, &in_values(&1, :each)))}}
+      end
+
+    case Enum.map(global, &in_values(&1, :one)) ++ members do
+      [only] -> invariant(only)
+      several -> invariant({:expr, all_of(several)})
     end
   end
+
+  defp all_of(terms), do: Enum.reduce(terms, fn term, acc -> {:and, [], [acc, term]} end)
+
+  defp in_values({var, values}, kind) do
+    variable = {var, [], nil}
+    value = if kind == :each, do: {:at, [], [variable, {:self, [], nil}]}, else: variable
+    {:in_set, [], [value, {:set_of, [], [values |> MapSet.to_list() |> Enum.sort()]}]}
+  end
+
+  defp invariant(expr),
+    do: %TLX.Invariant{name: :type_ok, expr: expr, generated?: true, __identifier__: :type_ok}
 
   defp build_conjunction([{var, values}]) do
     {:member, var, MapSet.to_list(values) |> Enum.sort()}

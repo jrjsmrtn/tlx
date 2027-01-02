@@ -10,6 +10,7 @@ defmodule TLX.Integration.VerdictTest do
 
   @moduletag :integration
 
+  alias Spark.Dsl.Extension
   alias TLX.Emitter.{Config, PlusCalC, PlusCalP, TLA}
   alias TLX.{SANYHelper, TLC, VerdictSpecs}
 
@@ -50,6 +51,44 @@ defmodule TLX.Integration.VerdictTest do
     assert_all(@examples, &tlc_verdict(&1, dir))
   end
 
+  test "SANY accepts the skill's enrichment example", %{dir: dir} do
+    path = "usage-rules/skills/formal-spec/examples/enrichment_example.ex"
+    [{module, _} | _] = Code.compile_file(path)
+    {tla, _cfg} = write(module, TLA.emit(module), [], dir)
+    assert {:ok, _} = SANYHelper.sany_check(tla)
+  end
+
+  # Every member must leave the start state, so fairness has to cover each one.
+  for {name, fairness, verdict} <- [
+        {:FairAction, "action :go do\n fairness :weak\n", :holds},
+        {:FairProcess, "fairness :weak\n action :go do\n", :holds},
+        {:Unfair, "action :go do\n", :violated}
+      ] do
+    test "a liveness property of a process: #{name}", %{dir: dir} do
+      [{module, _} | _] =
+        Code.compile_string("""
+        defmodule #{inspect(__MODULE__)}.#{unquote(name)} do
+          use TLX.Spec
+          variable :z, 0
+          process :worker do
+            set [1, 2]
+            variable :c, 0
+            #{unquote(fairness)}
+              guard(e(c == 0))
+              next :c, 1
+            end
+          end
+          property :done, always(eventually(forall(:p, [1, 2], e(at(c, p) == 1))))
+        end
+        """)
+
+      assert tlc_verdict({module, nil, []}, dir) |> liveness() == unquote(verdict)
+    end
+  end
+
+  defp liveness({:liveness, _output}), do: :violated
+  defp liveness(other), do: other
+
   for emitter <- [PlusCalC, PlusCalP] do
     test "#{inspect(emitter)} output translates and parses", %{dir: dir} do
       check = fn {module, verdict, _constants} ->
@@ -60,7 +99,19 @@ defmodule TLX.Integration.VerdictTest do
         end
       end
 
-      assert_all(VerdictSpecs.all(), check)
+      # PlusCal refuses a spec with processes rather than change its meaning.
+      {with_processes, others} =
+        Enum.split_with(VerdictSpecs.all(), fn {module, _, _} ->
+          Extension.get_entities(module, [:processes]) != []
+        end)
+
+      assert with_processes != []
+
+      for {module, _, _} <- with_processes do
+        assert_raise ArgumentError, ~r/processes/, fn -> unquote(emitter).emit(module) end
+      end
+
+      assert_all(others, check)
     end
   end
 

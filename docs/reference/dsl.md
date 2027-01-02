@@ -218,7 +218,25 @@ process :worker do
 end
 ```
 
-Process-local variables are included in the global state space.
+Any member of the set can act at any step, whenever a guard holds.
+
+- **Set**: a constant (`:nodes`), a list (`[:p1, :p2]`), or a set expression (`range(1, 3)`).
+- **Variables**: each member has its own copy. Inside the process, `local_state` is the value of the member that acts.
+- **`self`**: the member that acts, as in `guard(e(turn == self))`. Inside a process, `self` cannot name anything else.
+- **Fairness**: applies to each member. An action can set its own.
+- **Names**: variables and actions need names used nowhere else in the spec.
+
+Outside the process, read the value of one member with `at`:
+
+```elixir
+invariant :one_at_a_time,
+          forall(:p, :nodes, forall(:q, :nodes,
+            e(p == q or at(local_state, p) != :working or at(local_state, q) != :working)))
+```
+
+Using `local_state` there without `at` is a compile error. See [ADR-0018](../adr/0018-what-a-process-means.md).
+
+PlusCal output does not support processes yet, and raises an error. Use `mix tlx.emit --format tla` or `mix tlx.check`.
 
 ## Refinement
 

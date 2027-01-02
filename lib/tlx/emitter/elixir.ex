@@ -43,9 +43,7 @@ defmodule TLX.Emitter.Elixir do
 
   # TypeOK invariants added by TLX.Transformers.TypeOK. They have no Elixir
   # syntax, and compiling the output generates them again.
-  defp generated?(%{expr: {:member, _, _}}), do: true
-  defp generated?(%{expr: {:and_members, _}}), do: true
-  defp generated?(_invariant), do: false
+  defp generated?(invariant), do: invariant.generated?
 
   defp emit_atoms(nil), do: nil
   defp emit_atoms(atoms), do: indent(1, "atoms #{inspect(atoms, limit: :infinity)}") <> "\n"
@@ -143,7 +141,7 @@ defmodule TLX.Emitter.Elixir do
   end
 
   defp emit_process(process, depth) do
-    lines = [indent(depth + 1, "set :#{process.set}")]
+    lines = [indent(depth + 1, "set #{fmt_set(process.set)}")]
 
     lines =
       if process.fairness do
@@ -174,8 +172,8 @@ defmodule TLX.Emitter.Elixir do
 
   # Expression formatting — back to Elixir syntax
   defp fmt({:expr, ast}), do: fmt_ast(ast)
-  defp fmt({:forall, var, set, expr}), do: "forall(:#{var}, :#{set}, e(#{fmt(expr)}))"
-  defp fmt({:exists, var, set, expr}), do: "exists(:#{var}, :#{set}, e(#{fmt(expr)}))"
+  defp fmt({:forall, var, set, expr}), do: "forall(:#{var}, #{fmt_set(set)}, e(#{fmt(expr)}))"
+  defp fmt({:exists, var, set, expr}), do: "exists(:#{var}, #{fmt_set(set)}, e(#{fmt(expr)}))"
   defp fmt({:ite, c, t, e}), do: "ite(#{fmt(c)}, #{fmt(t)}, #{fmt(e)})"
   defp fmt({:let_in, var, binding, body}), do: "let_in(:#{var}, #{fmt(binding)}, #{fmt(body)})"
   defp fmt({:union, a, b}), do: "union(#{fmt(a)}, #{fmt(b)})"
@@ -186,8 +184,8 @@ defmodule TLX.Emitter.Elixir do
   defp fmt({:set_of, elems}), do: "set_of([#{Enum.map_join(elems, ", ", &fmt/1)}])"
   defp fmt({:at, f, x}), do: "at(#{fmt(f)}, #{fmt(x)})"
   defp fmt({:except, f, x, v}), do: "except(#{fmt(f)}, #{fmt(x)}, #{fmt(v)})"
-  defp fmt({:choose, var, set, expr}), do: "choose(:#{var}, :#{set}, #{fmt(expr)})"
-  defp fmt({:filter, var, set, expr}), do: "filter(:#{var}, :#{set}, #{fmt(expr)})"
+  defp fmt({:choose, var, set, expr}), do: "choose(:#{var}, #{fmt_set(set)}, #{fmt(expr)})"
+  defp fmt({:filter, var, set, expr}), do: "filter(:#{var}, #{fmt_set(set)}, #{fmt(expr)})"
 
   defp fmt({:case_of, clauses}),
     do: "case_of([#{Enum.map_join(clauses, ", ", &fmt_case_clause/1)}])"
@@ -205,14 +203,14 @@ defmodule TLX.Emitter.Elixir do
   defp fmt({:seq_set, s}), do: "seq_set(#{fmt(s)})"
   defp fmt({:seq_select, var, s, pred}), do: "select_seq(:#{var}, #{fmt(s)}, #{fmt(pred)})"
   defp fmt({:difference, a, b}), do: "difference(#{fmt(a)}, #{fmt(b)})"
-  defp fmt({:set_map, var, set, expr}), do: "set_map(:#{var}, :#{set}, #{fmt(expr)})"
+  defp fmt({:set_map, var, set, expr}), do: "set_map(:#{var}, #{fmt_set(set)}, #{fmt(expr)})"
   defp fmt({:power_set, s}), do: "power_set(#{fmt(s)})"
   defp fmt({:distributed_union, s}), do: "distributed_union(#{fmt(s)})"
 
   defp fmt({:tuple, elements}) when is_list(elements),
     do: "tuple([#{Enum.map_join(elements, ", ", &fmt/1)}])"
 
-  defp fmt({:fn_of, var, set, expr}), do: "fn_of(:#{var}, :#{set}, #{fmt(expr)})"
+  defp fmt({:fn_of, var, set, expr}), do: "fn_of(:#{var}, #{fmt_set(set)}, #{fmt(expr)})"
   defp fmt({:fn_set, d, r}), do: "fn_set(#{fmt(d)}, #{fmt(r)})"
   defp fmt({:cross, a, b}), do: "cross(#{fmt(a)}, #{fmt(b)})"
 
@@ -224,6 +222,13 @@ defmodule TLX.Emitter.Elixir do
       "except_many(#{fmt(f)}, [#{Enum.map_join(pairs, ", ", fn {k, v} -> "{#{fmt(k)}, #{fmt(v)}}" end)}])"
 
   defp fmt(val), do: Format.format_expr(val, @symbols)
+
+  # A bare atom is the name of a set.
+  defp fmt_set(set) when is_atom(set), do: inspect(set)
+
+  # A variable or call written inside `e(...)`
+  defp fmt_set({_name, meta, _args} = ast) when is_list(meta), do: fmt_ast(ast)
+  defp fmt_set(set), do: fmt(set)
 
   defp fmt_case_clause({:otherwise, e}), do: "{:otherwise, #{fmt(e)}}"
   defp fmt_case_clause({c, e}), do: "{#{fmt(c)}, #{fmt(e)}}"
@@ -245,10 +250,17 @@ defmodule TLX.Emitter.Elixir do
 
   # Quantifiers — 3-tuple AST form from e(forall(...)) / e(exists(...))
   defp fmt_ast({:forall, meta, [var, set, expr]}) when is_list(meta),
-    do: "forall(:#{var}, :#{set}, #{fmt_ast(expr)})"
+    do: "forall(:#{var}, #{fmt_set(set)}, #{fmt_ast(expr)})"
 
   defp fmt_ast({:exists, meta, [var, set, expr]}) when is_list(meta),
-    do: "exists(:#{var}, :#{set}, #{fmt_ast(expr)})"
+    do: "exists(:#{var}, #{fmt_set(set)}, #{fmt_ast(expr)})"
+
+  # Written as the calls that they are, because TLA+ notation is not Elixir
+  defp fmt_ast({op, meta, [_ | _] = args}) when op in [:at, :except, :in_set] and is_list(meta),
+    do: "#{op}(#{Enum.map_join(args, ", ", &fmt_ast/1)})"
+
+  defp fmt_ast({:set_of, meta, [elements]}) when is_list(meta) and is_list(elements),
+    do: "set_of([#{Enum.map_join(elements, ", ", &fmt_ast/1)}])"
 
   # Elixir and/or/not need paren_if_compound on sub-expressions
   defp fmt_ast({:and, _, [l, r]}), do: "#{paren_if_compound(l)} and #{paren_if_compound(r)}"

@@ -170,6 +170,7 @@ Sprint 16 — Proper parsers and AST-based code gen:
 
 | Sprint | Phase                      | Version | Summary                                                                                       |
 | ------ | -------------------------- | ------- | --------------------------------------------------------------------------------------------- |
+| 76     | Model Checking Correctness | v0.5.9  | Processes per member in TLA+ and the simulator (ADR-0018); no code from imported files        |
 | 75     | Model Checking Correctness | v0.5.8  | Simulator runs `branch`/`pick`, refuses what it cannot; `nil` (ADR-0017); TLC on all examples |
 | 74     | Tooling                    | v0.5.7  | Credo check `ExplicitAtoms` (ADR-0015), recommending `atoms`                                  |
 | 73     | Model Checking Correctness | v0.5.6  | `atoms` declaration (ADR-0016): a misspelled atom is a compile error                          |
@@ -249,11 +250,10 @@ Sprint 16 — Proper parsers and AST-based code gen:
 
 ## Proposed Sprints
 
-| Sprint | Phase                      | Plan                                                                         |
-| ------ | -------------------------- | ---------------------------------------------------------------------------- |
-| 76     | Model Checking Correctness | Processes in the TLA+ emitter and the simulator; no code from imported files |
-| 77     | Model Checking Correctness | PlusCal: processes, false deadlocks, simultaneous assignment                 |
-| 44     | Tooling                    | State/transition coverage — verify ExUnit tests exercise all spec states     |
+| Sprint | Phase                      | Plan                                                                     |
+| ------ | -------------------------- | ------------------------------------------------------------------------ |
+| 77     | Model Checking Correctness | PlusCal: processes, false deadlocks, simultaneous assignment             |
+| 44     | Tooling                    | State/transition coverage — verify ExUnit tests exercise all spec states |
 
 ### Sprint 44: State/Transition Coverage
 

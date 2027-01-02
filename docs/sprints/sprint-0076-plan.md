@@ -2,7 +2,7 @@
 
 **Target Version**: v0.5.9
 **Phase**: Model Checking Correctness
-**Status**: Planned
+**Status**: Complete
 
 ## Goal
 
@@ -122,15 +122,15 @@ Sprint 77 must find them another place.
 
 ## Acceptance Criteria
 
-- [ ] Each fault above has a test, written before the fix
-- [ ] Crafted text in any part of an imported file never leaves a comment, a
+- [x] Each fault above has a test, written before the fix
+- [x] Crafted text in any part of an imported file never leaves a comment, a
       string or `e(...)`, for TLA+ and PlusCal
-- [ ] `TLX.VerdictSpecs` has process specs: a shared variable, a variable of the
+- [x] `TLX.VerdictSpecs` has process specs: a shared variable, a variable of the
       process, two processes, and a process beside top-level actions. The
       simulator and TLC agree on all of them
-- [ ] A process spec is checked with a set of one, two and three members
-- [ ] PlusCal raises an error for every spec with processes
-- [ ] Specs without processes emit the same output as before
+- [x] A process spec is checked with a set of one, two and three members
+- [x] PlusCal raises an error for every spec with processes
+- [x] Specs without processes emit the same output as before
 - [ ] All pre-push gates and CI pass
 
 ## Risk

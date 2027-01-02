@@ -10,6 +10,7 @@ defmodule TLX.Emitter.PlusCalC do
   alias Spark.Dsl.Extension
   alias TLX.Action
   alias TLX.Emitter.Format
+  alias TLX.Processes
 
   @symbols Format.pluscal_symbols()
 
@@ -17,18 +18,20 @@ defmodule TLX.Emitter.PlusCalC do
   Generate a PlusCal `.tla` string from a compiled spec module.
   """
   def emit(module) do
+    # A process in PlusCal needs its own variables and loop. See ADR-0018.
+    Processes.reject!(module, "PlusCal output")
+
     variables = Extension.get_entities(module, [:variables])
     constants = Extension.get_entities(module, [:constants])
     actions = Extension.get_entities(module, [:actions])
     invariants = Extension.get_entities(module, [:invariants])
-    processes = Extension.get_entities(module, [:processes])
 
     module_name = module_name(module)
 
     [
       emit_header(module_name),
       emit_extends(module, constants),
-      emit_algorithm(module_name, variables, actions, processes),
+      emit_algorithm(module_name, variables, actions),
       "\\* BEGIN TRANSLATION",
       "\\* END TRANSLATION\n",
       emit_invariants(invariants),
@@ -58,34 +61,14 @@ defmodule TLX.Emitter.PlusCalC do
     end
   end
 
-  defp emit_algorithm(name, variables, actions, processes) do
-    all_vars = variables ++ Enum.flat_map(processes, & &1.variables)
-
-    body =
-      if actions != [] do
-        ["{", emit_pluscal_body(actions), "}"]
-      else
-        Enum.map(processes, &emit_pluscal_process/1)
-      end
+  defp emit_algorithm(name, variables, actions) do
+    body = if actions == [], do: [], else: ["{", emit_pluscal_body(actions), "}"]
 
     [
       "(* --algorithm #{name} {",
-      emit_pluscal_variables(all_vars),
+      emit_pluscal_variables(variables),
       body,
       "} *)\n"
-    ]
-  end
-
-  defp emit_pluscal_process(process) do
-    name = Atom.to_string(process.name)
-    set = format_set(process.set)
-    actions = emit_pluscal_actions(process.actions)
-
-    [
-      "process (#{name} \\in #{set})",
-      "{",
-      actions,
-      "}"
     ]
   end
 

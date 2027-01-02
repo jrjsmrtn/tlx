@@ -20,7 +20,7 @@ defmodule Mix.Tasks.Tlx.Simulate do
       (repeatable). Overrides a value declared in the spec
     * `--model-values`, `-m` - Bind a constant to a set (repeatable)
 
-  Specs with processes or `initial` constraints are refused, because the
+  Specs with `initial` constraints are refused, because the
   simulator cannot run them. Use `mix tlx.check` for those.
   """
 

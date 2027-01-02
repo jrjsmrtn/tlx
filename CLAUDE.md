@@ -18,9 +18,9 @@ A Spark DSL for writing TLA+/PlusCal specifications, with TLA+ emission for TLC 
 ## Current Development Status
 
 - **Latest Release**: v0.5.8
-- **Status**: Active — 9 example specs, 721 unit + 100 integration tests, Diátaxis docs complete
-- **Completed sprints**: 1-75 + refinement (ADR-0013 round-trip track shipped)
-- **Proposed sprints**: 76 (processes, code from imported files), 77 (PlusCal: processes, false deadlocks, simultaneous assignment), 44 (state/transition coverage tooling)
+- **Status**: Active — 9 example specs, 748 unit + 104 integration tests, Diátaxis docs complete
+- **Completed sprints**: 1-76 + refinement (ADR-0013 round-trip track shipped)
+- **Proposed sprints**: 77 (PlusCal: processes, false deadlocks, simultaneous assignment), 44 (state/transition coverage tooling)
 
 ## Foundational ADRs
 
@@ -99,7 +99,7 @@ Key TLA+/PlusCal concepts mapped to DSL constructs:
 | Liveness `<>P`      | `property :name, always(eventually(...))`                                     | Temporal properties                            |
 | Constants           | `constant :name` / `constant :name, value`                                    | Model parameters                               |
 | Model values        | `atoms [:idle, :active]`                                                      | Closed list of atoms used as values (optional) |
-| Processes           | `process :name do set(:s); ... end`                                           | Concurrent actors                              |
+| Processes           | `process :name do set(:s); ... end`                                           | Actors with own variables; `self` is the actor |
 | Non-determinism     | `branch`, `pick`                                                              | Branching exploration                          |
 | Quantifiers         | `exists/forall`                                                               | Set predicates                                 |
 | IF/THEN/ELSE        | `e(if cond, do: x, else: y)` or `ite/3`                                       | Conditional expressions                        |
@@ -140,6 +140,8 @@ Key TLA+/PlusCal concepts mapped to DSL constructs:
 - The `{:expr, quoted}` wrapper carries Elixir AST through Spark schema validation without interpretation
 - `nil` is a model value (ADR-0017); `TLX.Variable.has_default?` tells a `nil` default from no default
 - The simulator raises for anything it cannot run. Add a row to `test/support/verdict_specs.ex` for each new construct: the simulator and TLC must both give its verdict
+- Processes (ADR-0018): `TLX.Processes.expand/1` rewrites process actions in terms of `self`, for the TLA+ emitter and the simulator. PlusCal refuses them
+- Importers never copy text from a file into the generated source: an unparsed expression becomes an escaped comment, and names go through `name!/1` in `TLX.Importer.Codegen`
 - Atom values are auto-declared as TLA+ CONSTANTS via `TLX.Emitter.Atoms`; an `atoms` list makes them closed, enforced by `TLX.Transformers.ClosedAtoms`. The opt-in Credo check `TLX.Credo.Check.ExplicitAtoms` recommends the list; it reads source, because `mix credo` does not compile the project
 - Refinement uses TLA+ INSTANCE/WITH with auto-generated identity mappings for abstract spec atoms
 - Spark re-raises verifier exceptions, so a crash in a TLX verifier shows up as `Exception while verifying` with a trace inside Spark. Call `Verifier.verify(Spec.spark_dsl_config())` directly to see the real one

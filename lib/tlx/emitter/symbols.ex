@@ -122,7 +122,10 @@ defmodule TLX.Emitter.Symbols do
   end
 
   defp emit_process(process, depth) do
-    lines = [indent(depth + 1, "set :#{process.set}")]
+    fairness =
+      if process.fairness, do: [indent(depth + 1, "fairness :#{process.fairness}")], else: []
+
+    lines = [indent(depth + 1, "set #{fmt_set(process.set)}") | fairness]
 
     lines =
       lines ++
@@ -156,9 +159,16 @@ defmodule TLX.Emitter.Symbols do
 
   # Expressions — Unicode via Format
   defp fmt({:expr, ast}), do: fmt_ast(ast)
-  defp fmt({:forall, var, set, expr}), do: "∀ :#{var} ∈ :#{set} : #{fmt(expr)}"
-  defp fmt({:exists, var, set, expr}), do: "∃ :#{var} ∈ :#{set} : #{fmt(expr)}"
+  defp fmt({:forall, var, set, expr}), do: "∀ :#{var} ∈ #{fmt_set(set)} : #{fmt(expr)}"
+  defp fmt({:exists, var, set, expr}), do: "∃ :#{var} ∈ #{fmt_set(set)} : #{fmt(expr)}"
   defp fmt(val), do: Format.format_expr(val, @symbols)
+
+  # A bare atom is the name of a set.
+  defp fmt_set(set) when is_atom(set), do: inspect(set)
+
+  # A variable or call written inside `e(...)`
+  defp fmt_set({_name, meta, _args} = ast) when is_list(meta), do: fmt_ast(ast)
+  defp fmt_set(set), do: fmt(set)
 
   defp fmt_ast(ast), do: Format.format_ast(ast, @symbols)
 

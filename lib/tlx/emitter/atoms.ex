@@ -53,6 +53,7 @@ defmodule TLX.Emitter.Atoms do
 
     expressions =
       Enum.flat_map(all_actions, &action_expressions/1) ++
+        Enum.flat_map(processes, &set_expression(&1.set)) ++
         Enum.map(Extension.get_entities(spec, [:initial]), & &1.expr) ++
         Enum.map(Extension.get_entities(spec, [:invariants]), & &1.expr) ++
         Enum.map(Extension.get_entities(spec, [:properties]), & &1.expr) ++

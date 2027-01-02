@@ -68,7 +68,7 @@ mix tlx.simulate MySpec --constant 'max=3' --model-values 'nodes=n1,n2'
 
 The simulator picks random enabled actions at each step, checks invariants after every transition, and prints counterexample traces on violation.
 
-It stops with an error for a spec it cannot run, rather than reporting OK: one with processes or `initial` constraints, a variable with no initial value, or an unknown expression. Use `mix tlx.check` for those.
+It stops with an error for a spec it cannot run, rather than reporting OK: one with `initial` constraints, a variable with no initial value, or an unknown expression. Use `mix tlx.check` for those.
 
 ## mix tlx.import
 
@@ -89,7 +89,7 @@ mix tlx.import spec.tla --verbose           # print parse-coverage summary
 | `--output`, `-o`  | stdout  | Write to file instead of stdout                       |
 | `--verbose`, `-v` | `false` | Print parse-coverage summary (TLA+ only) after import |
 
-Per [ADR-0013](../adr/0013-importer-scope-lossless-for-tlx-output.md), round-trip for TLX-emitted output is lossless (every expression parses to structured AST). Hand-written TLA+ is best-effort: constructs outside the parser's grammar fall back to raw-string capture with a `Logger.warning`. The `--verbose` summary reports attempted vs fallback counts per category.
+Per [ADR-0013](../adr/0013-importer-scope-lossless-for-tlx-output.md), round-trip for TLX-emitted output is lossless (every expression parses to structured AST), except for processes. Hand-written TLA+ is best-effort: constructs outside the parser's grammar fall back to raw-string capture with a `Logger.warning`. An expression that cannot be translated, and a definition that is not read, become comments, never code. The `--verbose` summary reports attempted vs fallback counts per category.
 
 ## Extraction Tasks
 

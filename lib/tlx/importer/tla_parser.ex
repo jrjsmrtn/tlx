@@ -24,7 +24,12 @@ defmodule TLX.Importer.TlaParser do
   - `ASSUME` / `THEOREM` / `PROOF`
   - `LET`/`IN` at the module level (works inside operator bodies as raw text)
   - Nested module definitions
-  - Operator parameters: `Op(x, y) == ...` (parsed as a raw body, not decomposed)
+  - Operator parameters: `Op(x, y) == ...`, which is how TLX writes the actions of
+    a process (ADR-0018)
+
+  Definitions with parameters, and everything from the first line that is not a
+  definition, are returned in `:not_imported`. The generated source lists them in
+  comments.
 
   ## How It Works
 
@@ -109,6 +114,10 @@ defmodule TLX.Importer.TlaParser do
 
   # --- Operator body: everything after "==" until next top-level definition or ==== ---
 
+  # Simple parameters only: `Op(x, y)`, not `Op(F(_))`
+  parameters =
+    string("(") |> utf8_string([{:not, ?)}, {:not, ?(}, {:not, ?\n}], min: 1) |> string(")")
+
   # An operator body line is an indented line (starts with whitespace) or
   # a continuation of a parenthesized expression
   operator_body_line =
@@ -122,7 +131,8 @@ defmodule TLX.Importer.TlaParser do
         choice([
           ascii_string([?a..?z, ?A..?Z], 1)
           |> ascii_string([?a..?z, ?A..?Z, ?0..?9, ?_], min: 0)
-          |> ignore(optional_ws)
+          |> concat(optional_ws)
+          |> optional(concat(parameters, optional_ws))
           |> string("=="),
           string("====")
         ])
@@ -140,6 +150,15 @@ defmodule TLX.Importer.TlaParser do
     |> ignore(optional(newline))
     |> concat(operator_body)
     |> tag(:operator)
+
+  operator_with_parameters =
+    identifier
+    |> concat(parameters)
+    |> concat(optional_ws)
+    |> string("==")
+    |> optional(newline)
+    |> concat(operator_body)
+    |> tag(:operator_with_parameters)
 
   # --- Module footer ---
 
@@ -160,6 +179,7 @@ defmodule TLX.Importer.TlaParser do
         variables_decl,
         constants_decl,
         operator_def,
+        operator_with_parameters,
         footer,
         # skip blank lines between definitions
         ignore(blank_line)
@@ -175,8 +195,8 @@ defmodule TLX.Importer.TlaParser do
     cleaned = strip_comments(tla_string)
 
     case parse_tla(cleaned) do
-      {:ok, tokens, _, _, _, _} ->
-        build_parsed(tokens)
+      {:ok, tokens, rest, _, _, _} ->
+        Map.put(build_parsed(tokens), :not_imported, not_imported(tokens, rest))
 
       {:error, reason, _, _, _, _} ->
         raise "TLA+ parse error: #{inspect(reason)}"
@@ -319,6 +339,21 @@ defmodule TLX.Importer.TlaParser do
     tokens
     |> Enum.filter(&match?({:operator, _}, &1))
     |> Enum.map(fn {:operator, [name, body]} -> {name, String.trim(body)} end)
+  end
+
+  # What the grammar could not read must not disappear in silence.
+  defp not_imported(tokens, rest) do
+    with_parameters =
+      for {:operator_with_parameters, parts} <- tokens, do: parts |> Enum.join() |> String.trim()
+
+    # Text after the closing ==== is not part of the module.
+    unread = if List.keymember?(tokens, :footer, 0), do: "", else: String.trim(rest)
+
+    Enum.each(with_parameters ++ List.wrap(unread), fn text ->
+      if text != "", do: Logger.warning("TlaParser did not import: #{String.slice(text, 0, 80)}")
+    end)
+
+    Enum.reject(with_parameters ++ [unread], &(&1 == ""))
   end
 
   defp extract_init(operators) do

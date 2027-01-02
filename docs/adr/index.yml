@@ -81,3 +81,8 @@ architectural:
     file: 0017-nil-is-a-model-value.md
     title: "nil Is a Model Value"
     status: Accepted
+
+  - id: 18
+    file: 0018-what-a-process-means.md
+    title: "What a Process Means"
+    status: Accepted
