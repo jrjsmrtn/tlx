@@ -244,9 +244,11 @@ Sprint 16 — Proper parsers and AST-based code gen:
 
 ## Proposed Sprints
 
-| Sprint | Phase   | Plan                                                                     |
-| ------ | ------- | ------------------------------------------------------------------------ |
-| 44     | Tooling | State/transition coverage — verify ExUnit tests exercise all spec states |
+| Sprint | Phase                      | Plan                                                                                                                    |
+| ------ | -------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| 71     | Model Checking Correctness | [Verify transition targets in processes](../sprints/sprint-0071-plan.md) — fix the verifier crash on every process spec |
+| 72     | Tooling                    | Credo plugin (ADR-0015) — needs a DSL surface for explicit constants first                                              |
+| 44     | Tooling                    | State/transition coverage — verify ExUnit tests exercise all spec states                                                |
 
 ### Sprint 44: State/Transition Coverage
 
