@@ -34,10 +34,69 @@ defmodule TLX.Simulator do
 
     if seed = opts[:seed], do: :rand.seed(:exsss, {seed, seed, seed})
 
+    invariants = module |> Extension.get_entities([:invariants]) |> build_invariants()
+    {init_state, actions} = prepare(module, opts)
+    action_list = Enum.map(actions, fn {_name, action} -> action end)
+
+    run_simulations(init_state, action_list, invariants, num_runs, max_steps)
+  end
+
+  @doc """
+  Find every state that a spec can reach, and every step between them.
+
+  Options:
+    * `:constants` — as in `simulate/2`
+    * `:max_states` — default: 50,000
+    * `:max_steps` — default: 500,000
+
+  Returns `{:ok, steps}`: a map from each reachable state to the list of
+  `{action_name, next_state}` that can follow it. Returns `{:error, :max_states}` or
+  `{:error, :max_steps}` when there are more.
+
+  It does not check invariants or properties. Use `mix tlx.check` for that.
+  """
+  def explore(module, opts \\ []) do
+    {init_state, actions} = prepare(module, opts)
+    limits = {opts[:max_states] || 50_000, opts[:max_steps] || 500_000}
+
+    explore_from([init_state], %{init_state => []}, 0, actions, limits)
+  end
+
+  # `found` has a key for each state seen, also for those still in the queue.
+  defp explore_from([], found, _count, _actions, _limits), do: {:ok, found}
+
+  defp explore_from(queue, found, count, actions, limits) do
+    queue
+    |> Enum.reduce_while({[], found, count}, fn state, {next, found, count} ->
+      steps = steps_from(state, actions)
+      new = for {_name, target} <- steps, not is_map_key(found, target), uniq: true, do: target
+      found = new |> Map.from_keys([]) |> Map.merge(found) |> Map.put(state, steps)
+      count = count + length(steps)
+
+      cond do
+        map_size(found) > elem(limits, 0) -> {:halt, {:error, :max_states}}
+        count > elem(limits, 1) -> {:halt, {:error, :max_steps}}
+        true -> {:cont, {new ++ next, found, count}}
+      end
+    end)
+    |> case do
+      {:error, _} = error -> error
+      {next, found, count} -> explore_from(next, found, count, actions, limits)
+    end
+  end
+
+  defp steps_from(state, actions) do
+    for {name, {guard_fn, steps_fn}} <- actions,
+        guard_fn.(state),
+        {bindings, transitions} <- steps_fn.(state),
+        uniq: true,
+        do: {name, apply_transitions(transitions, state, bindings)}
+  end
+
+  # The first state, and the actions compiled by `build_action/1`, with their names.
+  defp prepare(module, opts) do
     variables = Extension.get_entities(module, [:variables])
     constants = Extension.get_entities(module, [:constants])
-    actions = Extension.get_entities(module, [:actions])
-    invariants = Extension.get_entities(module, [:invariants])
     processes = module |> Extension.get_entities([:processes]) |> Enum.map(&Processes.expand/1)
 
     reject_unsupported!(module, variables ++ Enum.flat_map(processes, & &1.variables))
@@ -48,12 +107,11 @@ defmodule TLX.Simulator do
       |> Map.merge(build_constants(constants, Map.new(opts[:constants] || %{})))
       |> add_process_variables(processes)
 
-    action_list =
-      Enum.map(actions, &build_action/1) ++ Enum.flat_map(processes, &build_process_actions/1)
+    actions =
+      for(a <- Extension.get_entities(module, [:actions]), do: {a.name, build_action(a)}) ++
+        for(p <- processes, a <- p.actions, do: {a.name, build_process_action(p, a)})
 
-    invariant_list = build_invariants(invariants)
-
-    run_simulations(init_state, action_list, invariant_list, num_runs, max_steps)
+    {init_state, actions}
   end
 
   # Anything skipped here would make the simulator report OK for a spec it did
@@ -186,11 +244,9 @@ defmodule TLX.Simulator do
      end}
   end
 
-  defp build_process_actions(process) do
-    Enum.map(process.actions, fn action ->
-      {guard_fn, steps_fn} = build_action(action)
-      {fn _state -> true end, &member_steps(process.set, guard_fn, steps_fn, &1)}
-    end)
+  defp build_process_action(process, action) do
+    {guard_fn, steps_fn} = build_action(action)
+    {fn _state -> true end, &member_steps(process.set, guard_fn, steps_fn, &1)}
   end
 
   # The action can happen for any member of the process, which it sees as `self`.

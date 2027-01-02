@@ -150,6 +150,8 @@ Anything it cannot run is an error, never skipped: `initial` constraints, a vari
 
 Limitations: the simulator cannot check temporal properties (always/eventually), only safety invariants. It's not exhaustive — it samples random paths. For exhaustive verification, use TLC via `mix tlx.check`.
 
+`explore/2` uses the same guards and transitions to find every reachable state, with limits on states and steps. `TLX.Conformance` follows running code through those states ([ADR-0023](../adr/0023-running-code-is-checked-against-the-states-of-the-spec.md)). An integration test compares the number of states with TLC.
+
 ## The Importers
 
 TLX imports go through a three-module pipeline: structural parsing, expression parsing, codegen.

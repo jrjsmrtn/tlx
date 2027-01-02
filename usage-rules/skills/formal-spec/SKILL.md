@@ -378,6 +378,20 @@ defmodule MyApp.Specs.StateMachineTest do
 end
 ```
 
+### The code against the spec
+
+Refinement compares two specs. To compare the concrete spec with the running code, watch
+the process in its own tests:
+
+```elixir
+watch = TLX.Conformance.watch(pid, MyApp.StateMachineConcrete, fn s -> %{state: s.status} end)
+# call the process
+TLX.Conformance.assert_allowed(watch)
+```
+
+Show every spec variable that the code has a value for. What the function leaves out
+cannot fail.
+
 ### When to update specs
 
 - **ADR changes** → update abstract spec first, then code, then concrete
