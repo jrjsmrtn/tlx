@@ -123,6 +123,8 @@ Atoms used but not listed in `atoms`: :actve (did you mean :active?). Fix the na
 - A spec that `refines` another does not list the atoms and constants of that spec.
 - Set names, as in `pick :node, :nodes`, are not atoms in this sense. Declare them with `constant`.
 
+To require the list across a project, see [Require Explicit Atoms with Credo](../howto/require-explicit-atoms.md).
+
 ## Actions
 
 ```elixir

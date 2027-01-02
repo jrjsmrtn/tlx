@@ -33,6 +33,8 @@
 import TLX
 
 defspec ReconcilerSpec do
+  atoms [:idle, :in_sync, :drifted]
+
   variable :status, :idle
   variable :deps_met, true
 

@@ -15,7 +15,8 @@ TLX is a Spark DSL for writing TLA+/PlusCal specifications in Elixir with TLC mo
   `mix tlx.check Spec --constant 'name=value'`.
 - Atoms: `atoms [:idle, :active]` optionally lists the atoms used as values. When
   present it is closed: an unlisted atom is a compile error. Prefer it in specs
-  you keep, because a misspelled atom otherwise becomes a new state silently
+  you keep, because a misspelled atom otherwise becomes a new state silently.
+  The opt-in Credo check `TLX.Credo.Check.ExplicitAtoms` reports specs without it
 - Actions: `action :name do guard(...); next :var, value end`
 - Branches: `branch :name do ... end` inside actions for non-deterministic choice
 - Pick: `pick :var, :set do ... end` for non-deterministic selection from sets

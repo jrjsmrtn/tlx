@@ -44,6 +44,8 @@ defmodule Examples.Mutex do
 
   use TLX.Spec
 
+  atoms [:idle, :waiting, :cs]
+
   variable :pc1, :idle
   variable :pc2, :idle
   variable :turn, 1
@@ -115,6 +117,8 @@ defmodule Examples.MutexBuggy do
   """
 
   use TLX.Spec
+
+  atoms [:idle, :waiting, :cs]
 
   variable :pc1, :idle
   variable :pc2, :idle

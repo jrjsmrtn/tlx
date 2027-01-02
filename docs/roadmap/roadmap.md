@@ -170,6 +170,7 @@ Sprint 16 — Proper parsers and AST-based code gen:
 
 | Sprint | Phase                      | Version | Summary                                                                                 |
 | ------ | -------------------------- | ------- | --------------------------------------------------------------------------------------- |
+| 74     | Tooling                    | v0.5.7  | Credo check `ExplicitAtoms` (ADR-0015), recommending `atoms`                            |
 | 73     | Model Checking Correctness | v0.5.6  | `atoms` declaration (ADR-0016): a misspelled atom is a compile error                    |
 | 72     | Model Checking Correctness | v0.5.5  | SANY tests read the output; undeclared atoms, missing `Init`/`Next` and `until` fixed   |
 | 71     | Model Checking Correctness | v0.5.4  | Transition targets checked in processes and `pick`; verifier crash fixed                |
@@ -249,7 +250,6 @@ Sprint 16 — Proper parsers and AST-based code gen:
 
 | Sprint | Phase   | Plan                                                                     |
 | ------ | ------- | ------------------------------------------------------------------------ |
-| 74     | Tooling | Credo plugin (ADR-0015), recommending `atoms`                            |
 | 44     | Tooling | State/transition coverage — verify ExUnit tests exercise all spec states |
 
 ### Sprint 44: State/Transition Coverage

@@ -2,13 +2,14 @@
 
 ## Current Status
 
-- **Latest Release**: v0.5.6
+- **Latest Release**: v0.5.7
 - **Status**: Active development
 
 ## Sprint Index
 
 | Sprint | Phase                      | Version | Status   | Plan                             | Retrospective                              |
 | ------ | -------------------------- | ------- | -------- | -------------------------------- | ------------------------------------------ |
+| 74     | Tooling                    | v0.5.7  | Complete | [Plan](sprint-0074-plan.md)      | [Retro](sprint-0074-retrospective.md)      |
 | 73     | Model Checking Correctness | v0.5.6  | Complete | [Plan](sprint-0073-plan.md)      | [Retro](sprint-0073-retrospective.md)      |
 | 72     | Model Checking Correctness | v0.5.5  | Complete | [Plan](sprint-0072-plan.md)      | [Retro](sprint-0072-retrospective.md)      |
 | 71     | Model Checking Correctness | v0.5.4  | Complete | [Plan](sprint-0071-plan.md)      | [Retro](sprint-0071-retrospective.md)      |
