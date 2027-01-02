@@ -71,3 +71,8 @@ architectural:
     file: 0015-credo-plugin-opt-in-linter-for-tla-formality.md
     title: "Credo Plugin: Opt-In Linter for TLA+ Formality"
     status: Accepted
+
+  - id: 16
+    file: 0016-explicit-atoms-closed-declaration.md
+    title: "Explicit Atoms: a Closed Declaration for Model Values"
+    status: Accepted
