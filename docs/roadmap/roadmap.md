@@ -249,10 +249,11 @@ Sprint 16 — Proper parsers and AST-based code gen:
 
 ## Proposed Sprints
 
-| Sprint | Phase                      | Plan                                                                                |
-| ------ | -------------------------- | ----------------------------------------------------------------------------------- |
-| 76     | Model Checking Correctness | Processes in the TLA+ emitter and the simulator; simultaneous assignment in PlusCal |
-| 44     | Tooling                    | State/transition coverage — verify ExUnit tests exercise all spec states            |
+| Sprint | Phase                      | Plan                                                                         |
+| ------ | -------------------------- | ---------------------------------------------------------------------------- |
+| 76     | Model Checking Correctness | Processes in the TLA+ emitter and the simulator; no code from imported files |
+| 77     | Model Checking Correctness | PlusCal: processes, false deadlocks, simultaneous assignment                 |
+| 44     | Tooling                    | State/transition coverage — verify ExUnit tests exercise all spec states     |
 
 ### Sprint 44: State/Transition Coverage
 
