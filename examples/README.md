@@ -29,8 +29,6 @@ Multi-format diagrams for the connection spec:
 | PlantUML | `diagrams/connection.plantuml` | `java -jar plantuml.jar connection.plantuml` |
 | D2       | `diagrams/connection.d2`       | `d2 connection.d2 connection.svg`            |
 
-Pre-rendered PNGs: `mutex.png`, `producer_consumer.png`, `raft_leader.png`, `two_phase_commit.png`.
-
 ## Running examples
 
 ```bash

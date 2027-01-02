@@ -28,6 +28,9 @@ defmodule Mix.Tasks.Tlx.Watch do
 
   use Mix.Task
 
+  # An optional dependency. When it is there, the compiler checks the calls to it.
+  unless Code.ensure_loaded?(FileSystem), do: @compile({:no_warn_undefined, FileSystem})
+
   @shortdoc "Watch files and auto-simulate a TLX.Spec module"
 
   @switches [
