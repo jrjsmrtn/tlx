@@ -14,7 +14,7 @@ defmodule TLX.Transformers.CheckNames do
   """
   use Spark.Dsl.Transformer
 
-  alias Spark.Dsl.Transformer
+  alias Spark.Dsl.{Extension, Transformer}
   alias Spark.Error.DslError
   alias TLX.Emitter.Atoms
   alias TLX.Processes
@@ -24,6 +24,7 @@ defmodule TLX.Transformers.CheckNames do
 
     problems =
       atom_clashes(dsl_state, processes) ++
+        key_problems(dsl_state) ++
         if(processes == [], do: [], else: process_problems(dsl_state, processes))
 
     case problems do
@@ -53,6 +54,36 @@ defmodule TLX.Transformers.CheckNames do
       "#{inspect(name)} is the name of #{kind} and also a value. TLA+ has one " <>
         "namespace for both, so rename one of them."
     end
+  end
+
+  # `(count :> 1)` has the value of the variable `count` as its key (ADR-0022).
+  defp key_problems(dsl_state) do
+    keys = Atoms.keys(dsl_state) ++ refined_keys(dsl_state)
+
+    taken =
+      for {kind, names} <- [
+            {"a variable", Atoms.variable_names(dsl_state)},
+            {"a constant", Atoms.constant_names(dsl_state)}
+          ],
+          name <- names,
+          name in keys do
+        "#{inspect(name)} is the name of #{kind} and also a key of a map or a record. TLA+ " <>
+          "has one namespace for both, so rename one of them."
+      end
+
+    repeated =
+      for keys <- Atoms.records(dsl_state), key <- Enum.uniq(keys -- Enum.uniq(keys)) do
+        "A record has the key #{inspect(key)} more than once."
+      end
+
+    taken ++ repeated
+  end
+
+  defp refined_keys(spec) do
+    for %{module: module} <- Extension.get_entities(spec, [:refinements]),
+        match?({:module, _}, Code.ensure_compiled(module)),
+        key <- Atoms.keys(module) ++ refined_keys(module),
+        do: key
   end
 
   # A refined spec that is not compiled yet cannot be checked here. SANY reports

@@ -87,6 +87,7 @@ defmodule TLX.Emitter.PlusCal do
       extends: Extension.get_opt(module, [:spec_config], :extends, [], []) || [],
       constants: Enum.map(constants, & &1.name),
       atoms: Atoms.collect(module),
+      records: Atoms.records(module),
       variables: variables,
       initial: initial_values(module, variables),
       actions: Extension.get_entities(module, [:actions]),
@@ -385,7 +386,7 @@ defmodule TLX.Emitter.PlusCal do
 
   defp extends(spec) do
     variables = spec.variables ++ Enum.flat_map(spec.processes, & &1.variables)
-    Enum.uniq(spec.extends ++ Format.modules_for(variables))
+    Enum.uniq(spec.extends ++ Format.modules_for(variables, spec.records))
   end
 
   defp assigned(expression), do: Format.format_assigned(expression, @symbols)

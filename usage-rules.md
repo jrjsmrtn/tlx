@@ -75,7 +75,7 @@ All extraction tasks accept `--output file.ex` and `--format pattern|codegen`.
 - `filter(:var, :set, expr)` — set comprehension (`{var \in set : expr}`)
 - `case_of([{cond, val}, ...])` — multi-way conditional (`CASE`)
 - `union/2`, `intersect/2`, `subset/2`, `cardinality/1`, `set_of/1`, `in_set/2` — set operations
-- `record(a: 1, b: 2)` — TLA+ record (`[a |-> 1, b |-> 2]`)
+- `record(a: 1, b: 2)` — map with atom keys (`(a :> 1 @@ b :> 2)`). Read a field with `at(r, :a)`. A key cannot be the name of a variable, a constant or an action
 - `except_many(f, [{k1, v1}, ...])` — multi-key EXCEPT
 - `domain(f)` — keys of a function (`DOMAIN f`)
 - `implies(p, q)` / `equiv(p, q)` — implication (`=>`) and equivalence (`<=>`)

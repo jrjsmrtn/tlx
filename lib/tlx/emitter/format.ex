@@ -35,7 +35,9 @@ defmodule TLX.Emitter.Format do
     atom: :unquoted,
     forall: "\\A",
     exists: "\\E",
-    member: "\\in"
+    member: "\\in",
+    # `(a :> 1)`, not `[a |-> 1]`: the keys of a TLA+ record are strings (ADR-0022)
+    atom_keys: :model_values
   }
 
   @unicode_symbols %{
@@ -59,11 +61,12 @@ defmodule TLX.Emitter.Format do
     atom: :unquoted,
     forall: "∀",
     exists: "∃",
-    member: "∈"
+    member: "∈",
+    atom_keys: :fields
   }
 
   # Elixir prints quoted code itself. This is for plain values.
-  @elixir_symbols %{true: "true", false: "false", atom: :elixir}
+  @elixir_symbols %{true: "true", false: "false", atom: :elixir, atom_keys: :fields}
 
   # {symbol, the kind of operator}
   @binary %{
@@ -233,23 +236,11 @@ defmodule TLX.Emitter.Format do
     do: "DOMAIN #{operand(f, s, &format_ast/2, :closed)}"
 
   # Record construction
-  def format_ast({:record, pairs}, s) when is_list(pairs) do
-    fields =
-      Enum.map_join(pairs, ", ", fn {k, v} ->
-        "#{Atom.to_string(k)} |-> #{format_expr(v, s)}"
-      end)
+  def format_ast({:record, pairs}, s) when is_list(pairs),
+    do: format_record(pairs, s, &format_expr/2)
 
-    "[#{fields}]"
-  end
-
-  def format_ast({:record, meta, [pairs]}, s) when is_list(meta) and is_list(pairs) do
-    fields =
-      Enum.map_join(pairs, ", ", fn {k, v} ->
-        "#{Atom.to_string(k)} |-> #{format_ast(v, s)}"
-      end)
-
-    "[#{fields}]"
-  end
+  def format_ast({:record, meta, [pairs]}, s) when is_list(meta) and is_list(pairs),
+    do: format_record(pairs, s, &format_ast/2)
 
   # Multi-key EXCEPT — guarded AST form first.
   # The DSL form below matches any 3-tuple, so it shadowed this clause and fed
@@ -341,13 +332,13 @@ defmodule TLX.Emitter.Format do
     do: "Cardinality(#{format_set(set, s, &format_ast/2)})"
 
   def format_ast({:set_of, meta, [elements]}, s) when is_list(meta) and is_list(elements),
-    do: "{#{Enum.map_join(elements, ", ", &format_ast(&1, s))}}"
+    do: format_elements(elements, s, &format_ast/2)
 
   # Set operations — 2-element tuple forms from direct function calls
   def format_ast({:cardinality, set}, s), do: "Cardinality(#{format_set(set, s, &format_expr/2)})"
 
   def format_ast({:set_of, elements}, s) when is_list(elements),
-    do: "{#{Enum.map_join(elements, ", ", &format_expr(&1, s))}}"
+    do: format_elements(elements, s, &format_expr/2)
 
   # Set difference — AST form and direct call form
   def format_ast({:difference, meta, [a, b]}, s) when is_list(meta),
@@ -460,6 +451,20 @@ defmodule TLX.Emitter.Format do
   """
   def format_assigned(expr, s), do: operand(expr, s, &format_expr/2, :assigned)
 
+  defp format_record([], s, _format), do: format_value(%{}, s)
+
+  defp format_record(pairs, %{atom_keys: :fields} = s, format),
+    do: "[#{Enum.map_join(pairs, ", ", fn {k, v} -> "#{k} |-> #{format.(v, s)}" end)}]"
+
+  defp format_record(pairs, s, format) do
+    pairs =
+      Enum.map_join(pairs, " @@ ", fn {k, v} ->
+        "#{format_value(k, s)} :> #{operand(v, s, format, :pair)}"
+      end)
+
+    "(#{pairs})"
+  end
+
   # --- Brackets ---
 
   defp set_operand(set, s, format, place \\ :set) do
@@ -476,6 +481,8 @@ defmodule TLX.Emitter.Format do
 
   # Only these are left without brackets, apart from what has its own.
   defp brackets?(:closed, _place), do: false
+  # `~b \in s` is `~(b \in s)`.
+  defp brackets?(:not, place) when place in [:assigned, :before_colon, :case, :logic], do: false
   defp brackets?({:arithmetic, op}, {_, :left, op}) when op in [:+, :*], do: false
   defp brackets?(kind, {place, :left, _op}), do: brackets?(kind, place)
   defp brackets?(:comparison, :logic), do: false
@@ -498,6 +505,7 @@ defmodule TLX.Emitter.Format do
   defp kind({_, meta, context}) when is_list(meta) and context in [nil, Elixir], do: :closed
   defp kind({op, _, args}) when op in @arithmetic and is_list(args), do: {:arithmetic, op}
   defp kind({op, _, [_, _]}) when op in @comparison, do: :comparison
+  defp kind({:not, _, [_]}), do: :not
   defp kind(number) when is_integer(number) and number < 0, do: {:arithmetic, :-}
 
   defp kind(term) when is_tuple(term) and tuple_size(term) > 1 do
@@ -539,9 +547,13 @@ defmodule TLX.Emitter.Format do
   defp format_set({:e, _meta, [ast]}, s, _format), do: format_set(ast, s, &format_ast/2)
 
   defp format_set(list, s, format) when is_list(list),
-    do: "{#{Enum.map_join(list, ", ", &format.(&1, s))}}"
+    do: format_elements(list, s, format)
 
   defp format_set(set, s, format), do: format.(set, s)
+
+  # `{x \in s, y}` would be a set filter.
+  defp format_elements(elements, s, format),
+    do: "{#{Enum.map_join(elements, ", ", &operand(&1, s, format, :before_colon))}}"
 
   defp format_list(list, %{atom: :elixir} = s, format),
     do: "[#{Enum.map_join(list, ", ", &format.(&1, s))}]"
@@ -612,7 +624,7 @@ defmodule TLX.Emitter.Format do
     do: "Cardinality(#{format_set(set, s, &format_expr/2)})"
 
   def format_expr({:set_of, elements}, s) when is_list(elements),
-    do: "{#{Enum.map_join(elements, ", ", &format_expr(&1, s))}}"
+    do: format_elements(elements, s, &format_expr/2)
 
   def format_expr({:member, var, values}, s) do
     vals = Enum.map_join(values, ", ", &format_atom(&1, s))
@@ -660,7 +672,7 @@ defmodule TLX.Emitter.Format do
   def format_value(%{} = val, _s) when map_size(val) == 0, do: "[key_ \\in {} |-> 0]"
 
   def format_value(%{} = val, s) do
-    if record?(val) do
+    if s.atom_keys == :fields and record?(val) do
       "[#{Enum.map_join(val, ", ", fn {k, v} -> "#{k} |-> #{format_value(v, s)}" end)}]"
     else
       pairs =
@@ -678,20 +690,18 @@ defmodule TLX.Emitter.Format do
   defp record?(map), do: map |> Map.keys() |> Enum.all?(&(is_atom(&1) and not is_boolean(&1)))
 
   @doc """
-  The modules that the TLA+ text of these variables needs: `TLC` defines `:>` and `@@`,
-  for maps whose keys are not atoms.
+  The modules that the TLA+ text of a spec needs: `TLC` defines `:>` and `@@`, for maps.
+  `records` are the keys of each record in its expressions.
   """
-  def modules_for(variables) do
-    if Enum.any?(variables, &(&1.has_default? and function?(&1.default))), do: [:TLC], else: []
+  def modules_for(variables, records) do
+    map? = Enum.any?(variables, &(&1.has_default? and map?(&1.default)))
+    if map? or Enum.any?(records, &(&1 != [])), do: [:TLC], else: []
   end
 
-  defp function?(%MapSet{} = set), do: Enum.any?(set, &function?/1)
-  defp function?(list) when is_list(list), do: Enum.any?(list, &function?/1)
-
-  defp function?(%{} = map),
-    do: not record?(map) or Enum.any?(map, fn {k, v} -> function?(k) or function?(v) end)
-
-  defp function?(_value), do: false
+  defp map?(%MapSet{} = set), do: Enum.any?(set, &map?/1)
+  defp map?(list) when is_list(list), do: Enum.any?(list, &map?/1)
+  defp map?(%{} = map), do: map_size(map) > 0
+  defp map?(_value), do: false
 
   @doc "Unwrap an `{:expr, ast}` tuple, passing through other values."
   def unwrap_expr({:expr, ast}), do: ast

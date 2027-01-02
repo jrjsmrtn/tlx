@@ -146,7 +146,7 @@ PlusCal output writes these, and the PlusCal importer reads them back ([ADR-0019
 | `[f EXCEPT ![x] = v]`           | `except(f, x, v)`                    | Single-key update                             |
 | `[f EXCEPT ![k1]=v1, ![k2]=v2]` | `except_many(f, [{k1,v1}, {k2,v2}])` | Multi-key update                              |
 | `DOMAIN f`                      | `domain(f)`                          | Keys                                          |
-| `[a \|-> 1, b \|-> 2]`          | `record(a: 1, b: 2)`                 | Record construction                           |
+| `(a :> 1 @@ b :> 2)`            | `record(a: 1, b: 2)`                 | Record. `[a \|-> 1]` is imported, not written |
 | `[x \in S \|-> expr]`           | `fn_of(:x, s, expr)`                 | Function constructor                          |
 | `[S -> T]`                      | `fn_set(s, t)`                       | Function set (emission-only, not simulator)   |
 | `LAMBDA x: expr`                | Inside `select_seq/3` only           | No standalone constructor (Sprint 49 partial) |

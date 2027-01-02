@@ -81,6 +81,7 @@ defmodule TLX.Emitter.AtomsTest do
 
   test "collects atoms wherever a spec can use a value" do
     assert Atoms.collect(Places) == [
+             :field,
              :in_branch,
              :in_branch_guard,
              :in_default,
@@ -110,6 +111,7 @@ defmodule TLX.Emitter.AtomsTest do
              :implies_right,
              :record_ast,
              :record_value,
+             :status,
              :then_value,
              :tuple_value
            ]

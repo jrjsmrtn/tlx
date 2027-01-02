@@ -2,7 +2,7 @@
 
 **Target Version**: v0.5.14
 **Phase**: Model Checking Correctness
-**Status**: Planned
+**Status**: Finished 2027-01-02
 
 ## Goal
 
@@ -108,12 +108,12 @@ Speed is close. A spec with 174,437 states, whose messages are records in a set,
 
 ## Acceptance Criteria
 
-- [ ] Every row of the table gives the simulator's answer in TLA+ and both PlusCal syntaxes
-- [ ] A key that is also another name is a compile error that says which
-- [ ] Records survive both importers and the Elixir output
-- [ ] Generated expressions include records, and TLC agrees with the simulator
-- [ ] The TLC answer of every example and every existing row is unchanged
-- [ ] ADR-0022 accepted
+- [x] Every row of the table gives the simulator's answer in TLA+ and both PlusCal syntaxes
+- [x] A key that is also another name is a compile error that says which
+- [x] Records survive both importers and the Elixir output
+- [x] Generated expressions include records, and TLC agrees with the simulator
+- [x] The TLC answer of every example and every existing row is unchanged
+- [x] ADR-0022 accepted
 - [ ] All pre-push gates and CI pass
 
 ## Risk
