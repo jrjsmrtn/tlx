@@ -104,6 +104,8 @@ TLX.Conformance.assert_allowed(watch)
 ```
 
 - Show every spec variable that the code has a value for. What the function leaves out cannot fail.
+- For a `gen_statem`, use `fn name, data -> ... end`. With one argument, a fault in the data is not found.
+- One callback has to be one action of the spec. If the message names two actions and the code is right, make them one in the spec.
 - Give each constant a small value: `constants: %{max: 3}`.
 - For LiveView or Ash, use `TLX.Conformance.new/2`, then `observe/2` before the first action and after each one.
 

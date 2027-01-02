@@ -9,7 +9,8 @@
 
 | Sprint | Phase                      | Version          | Status      | Plan                             | Retrospective                              |
 | ------ | -------------------------- | ---------------- | ----------- | -------------------------------- | ------------------------------------------ |
-| 44     | Tooling                    | v0.5.16, v0.5.17 | Part 1 done | [Plan](sprint-0044-plan.md)      | —                                          |
+| 80     | Tooling                    | v0.5.17          | Complete    | [Plan](sprint-0080-plan.md)      | [Retro](sprint-0080-retrospective.md)      |
+| 44     | Tooling                    | v0.5.16          | Part 1 done | [Plan](sprint-0044-plan.md)      | —                                          |
 | 79     | Model Checking Correctness | v0.5.14          | Complete    | [Plan](sprint-0079-plan.md)      | [Retro](sprint-0079-retrospective.md)      |
 | 78     | Model Checking Correctness | v0.5.12, v0.5.13 | Complete    | [Plan](sprint-0078-plan.md)      | [Retro](sprint-0078-retrospective.md)      |
 | 77     | Model Checking Correctness | v0.5.10, v0.5.11 | Complete    | [Plan](sprint-0077-plan.md)      | [Retro](sprint-0077-retrospective.md)      |
