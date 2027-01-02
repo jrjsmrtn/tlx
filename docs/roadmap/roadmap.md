@@ -249,7 +249,7 @@ Sprint 16 — Proper parsers and AST-based code gen:
 
 | Sprint | Phase   | Plan                                                                     |
 | ------ | ------- | ------------------------------------------------------------------------ |
-| 74     | Tooling | Credo plugin (ADR-0015), recommending `atoms`                            |
+| 74     | Tooling | Credo check (ADR-0015) recommending `atoms`                              |
 | 44     | Tooling | State/transition coverage — verify ExUnit tests exercise all spec states |
 
 ### Sprint 44: State/Transition Coverage
