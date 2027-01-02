@@ -36,6 +36,7 @@ defmodule Mix.Tasks.Tlx.Check do
   use Mix.Task
 
   alias Spark.Dsl.Extension
+  alias TLX.ConstantArgs
   alias TLX.Emitter
   alias TLX.TLC
 
@@ -61,8 +62,8 @@ defmodule Mix.Tasks.Tlx.Check do
         module = Module.concat([module_string])
         # :keep options accumulate as repeated keys, so opts[:key] would yield
         # only the first occurrence — and as a bare string, not a list.
-        model_values = parse_model_values(Keyword.get_values(opts, :model_values))
-        constant_values = parse_constant_values(Keyword.get_values(opts, :constant))
+        model_values = ConstantArgs.model_values(Keyword.get_values(opts, :model_values))
+        constant_values = ConstantArgs.scalars(Keyword.get_values(opts, :constant))
         do_check(module, model_values, constant_values, opts)
 
       [] ->
@@ -198,43 +199,5 @@ defmodule Mix.Tasks.Tlx.Check do
     end
 
     Mix.raise("TLC verification failed")
-  end
-
-  defp parse_constant_values(values) when is_list(values) do
-    Enum.reduce(values, %{}, fn str, acc ->
-      case String.split(str, "=", parts: 2) do
-        [key, value] ->
-          Map.put(acc, String.to_atom(String.trim(key)), cast_scalar(String.trim(value)))
-
-        _ ->
-          Mix.raise("Expected --constant 'name=value', got: #{inspect(str)}")
-      end
-    end)
-  end
-
-  # Integers and booleans are the values TLC actually needs typed; anything else
-  # is passed through as a bare TLA+ identifier.
-  defp cast_scalar("true"), do: true
-  defp cast_scalar("false"), do: false
-
-  defp cast_scalar(value) do
-    case Integer.parse(value) do
-      {int, ""} -> int
-      _ -> value
-    end
-  end
-
-  defp parse_model_values(values) when is_list(values) do
-    Enum.reduce(values, %{}, fn str, acc ->
-      case String.split(str, "=", parts: 2) do
-        [key, vals] ->
-          atom_key = String.to_atom(key)
-          val_list = String.split(vals, ",") |> Enum.map(&String.trim/1)
-          Map.put(acc, atom_key, val_list)
-
-        _ ->
-          acc
-      end
-    end)
   end
 end

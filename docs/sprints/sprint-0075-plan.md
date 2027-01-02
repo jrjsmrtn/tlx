@@ -2,7 +2,7 @@
 
 **Target Version**: v0.5.8
 **Phase**: Model Checking Correctness
-**Status**: Planned
+**Status**: Complete
 
 ## Goal
 
@@ -97,13 +97,13 @@ together, then `pick`, then the rest.
 
 ## Acceptance Criteria
 
-- [ ] Each row marked wrong above has a test, written before the fix
-- [ ] For a set of small specs, the simulator and TLC agree on whether the
+- [x] Each row marked wrong above has a test, written before the fix
+- [x] For a set of small specs, the simulator and TLC agree on whether the
       invariant holds
-- [ ] No construct is skipped silently by the simulator
-- [ ] TLC runs every example to the end, with the expected result
-- [ ] SANY accepts each `pick` form, and translated PlusCal too
-- [ ] Specs that do not use these constructs emit the same TLA+ as before
+- [x] No construct is skipped silently by the simulator
+- [x] TLC runs every example to the end, with the expected result
+- [x] SANY accepts each `pick` form, and translated PlusCal too
+- [x] Specs that do not use these constructs emit the same TLA+ as before
 - [ ] All pre-push gates and CI pass
 
 ## Risk

@@ -116,6 +116,7 @@ defmodule TLX.Emitter.AtomsTest do
   end
 
   test "ignores bound names, set names, variables and constants" do
-    assert Atoms.collect(Names) == []
+    # `nil` is a value, unlike the names and booleans.
+    assert Atoms.collect(Names) == [nil]
   end
 end

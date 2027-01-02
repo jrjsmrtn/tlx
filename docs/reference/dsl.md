@@ -80,12 +80,13 @@ variable :state, :idle                   # atom default
 variable :flag, false                    # boolean default
 variable :items, [1, 2]                  # list (TLA+ sequence) default
 variable :x, type: :integer, default: 0  # explicit type (documentation only)
-
-# Empty list default requires block syntax (Elixir treats [] as empty keyword opts):
-variable :queue do
-  default []
-end
+variable :voted, nil                     # nil is a value of its own
+variable :queue, default: []             # empty list: `variable :queue, []` does not work
 ```
+
+Elixir passes `[]` in `variable :queue, []` as an empty list of options, so the variable gets no default. TLX warns about a variable with no initial value, unless an `initial` constraint mentions it.
+
+`nil` is declared as a TLA+ model value when a spec uses it. It does not need listing in `atoms`.
 
 Type annotations are for documentation — TLX doesn't enforce types. TLC uses the auto-generated `type_ok` invariant for type checking.
 
@@ -155,7 +156,7 @@ action :provision do
 end
 ```
 
-TLC explores all branches exhaustively. Every branch must set all variables (or they become `null` in TLA+).
+TLC explores all branches exhaustively. A variable that a branch does not set keeps its value. A `next` outside the branches applies to all of them.
 
 ## Pick (Non-Deterministic Choice)
 
@@ -168,6 +169,20 @@ end
 ```
 
 Emits `\E req \in requests : ...` in TLA+ and `with (req \in requests) { ... }` in PlusCal.
+
+The set can be a name, a list, or any set expression:
+
+```elixir
+pick :v, :nodes do ... end             # a constant or variable
+pick :v, [1, 2] do ... end             # {1, 2}
+pick :v, range(1, 3) do ... end        # 1..3
+pick :v, e(range(1, x + 1)) do ... end # depends on the state
+```
+
+- The action is disabled when the set is empty.
+- Several picks in one action are combined: every combination is explored.
+- A `next` outside the picks applies to all of them.
+- An action cannot have both `branch` and `pick`.
 
 ## Invariants
 

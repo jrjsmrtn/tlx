@@ -216,7 +216,7 @@ defmodule TLX.SimulatorTest do
       variable(:n, 0)
       variable(:a, [1, 2])
       variable(:b, [3, 4])
-      variable(:joined, [])
+      variable(:joined, default: [])
 
       action :join do
         guard(e(n == 0))
@@ -229,7 +229,7 @@ defmodule TLX.SimulatorTest do
       use TLX.Spec
 
       variable(:n, 0)
-      variable(:msg, [])
+      variable(:msg, default: [])
 
       action :send do
         guard(e(n < 3))
@@ -578,7 +578,7 @@ defmodule TLX.SimulatorTest do
 
       variable(:n, 0)
       variable(:input, [1, -2, 3, -4, 5])
-      variable(:positive, [])
+      variable(:positive, default: [])
 
       action :filter_positive do
         guard(e(n == 0))

@@ -57,7 +57,14 @@ defmodule TLX.Emitter.Elixir do
   end
 
   defp emit_variable(var, depth) do
-    default_part = if var.default != nil, do: ", #{fmt_val(var.default)}", else: ""
+    default_part =
+      cond do
+        not var.has_default? -> ""
+        # As the second argument, Elixir takes [] for an empty list of options.
+        var.default == [] -> ", default: []"
+        true -> ", #{fmt_val(var.default)}"
+      end
+
     type_part = if var.type, do: ", type: :#{var.type}", else: ""
 
     indent(depth, "variable :#{var.name}#{default_part}#{type_part}")

@@ -8,7 +8,7 @@
 | Producer-consumer    | `producer_consumer.ex` | Bounded buffer, concurrent actors         |
 | Raft leader election | `raft_leader.ex`       | Distributed consensus, quorum             |
 | Two-phase commit     | `two_phase_commit.ex`  | Coordinator/participant protocol          |
-| Door lock            | `door_lock.ex`         | Simple state machine with counter         |
+| Door lock            | `door_lock.ex`         | `StateMachine` pattern with fairness      |
 
 ## OTP pattern examples (`use TLX.Patterns.OTP.*`)
 
@@ -38,11 +38,11 @@ Pre-rendered PNGs: `mutex.png`, `producer_consumer.png`, `raft_leader.png`, `two
 mix tlx.list --include examples --include examples/patterns
 
 # Emit TLA+
-mix tlx.emit MutualExclusion --include examples
+mix do run -r examples/mutex.ex + tlx.emit Examples.Mutex
 
 # Simulate
-mix tlx.simulate MutualExclusion --include examples --runs 1000
+mix do run -r examples/mutex.ex + tlx.simulate Examples.Mutex --runs 1000
 
 # Verify with TLC
-mix tlx.check MutualExclusion --include examples
+mix do run -r examples/mutex.ex + tlx.check Examples.Mutex
 ```

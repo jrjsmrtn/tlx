@@ -53,7 +53,9 @@ defmodule Examples.Mutex do
   variable :flag2, false
 
   # Process 1: set flag, yield turn to process 2, then wait
+  # Fair, because the property below needs process 1 to keep trying.
   action :p1_try do
+    fairness :weak
     guard e(pc1 == :idle)
     next :flag1, true
     next :turn, 2
@@ -67,6 +69,7 @@ defmodule Examples.Mutex do
   end
 
   action :p1_exit do
+    fairness :weak
     guard e(pc1 == :cs)
     next :flag1, false
     next :pc1, :idle
@@ -87,6 +90,7 @@ defmodule Examples.Mutex do
   end
 
   action :p2_exit do
+    fairness :weak
     guard e(pc2 == :cs)
     next :flag2, false
     next :pc2, :idle

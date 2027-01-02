@@ -128,7 +128,7 @@ defmodule TLX.Credo.Check.ExplicitAtomsTest do
       source = file |> File.read!() |> String.replace(~r/^  atoms(\(| )\[.*?\]\)?$/ms, "")
       issue = source |> issues() |> List.wrap() |> Enum.find(&(&1.trigger == name))
 
-      case Atoms.used(module) do
+      case List.delete(Atoms.used(module), nil) do
         [] -> assert issue == nil
         atoms -> assert issue.message =~ "(#{Enum.map_join(atoms, ", ", &inspect/1)})"
       end

@@ -40,7 +40,7 @@ Each DSL entity compiles to a plain Elixir struct:
 
 | Struct                  | Key fields                                                             |
 | ----------------------- | ---------------------------------------------------------------------- |
-| `TLX.Variable`          | `name`, `default`, `type`                                              |
+| `TLX.Variable`          | `name`, `default`, `has_default?`, `type`                              |
 | `TLX.Constant`          | `name`                                                                 |
 | `TLX.Action`            | `name`, `guard`, `transitions`, `branches`, `with_choices`, `fairness` |
 | `TLX.Transition`        | `variable`, `expr`                                                     |
@@ -136,13 +136,15 @@ Reusable macros in `TLX.Patterns.OTP.*` generate complete specs from declarative
 
 `TLX.Simulator` (`lib/tlx/simulator.ex`) performs random walk state exploration without TLC or Java. It:
 
-1. Builds the initial state from variable defaults
+1. Builds the initial state from variable defaults and constant values
 2. At each step, finds all enabled actions (guards evaluate to true)
-3. Picks one at random and applies its transitions
+3. Picks one at random, then one of its branches or picked values, and applies the transitions
 4. Checks all invariants after each transition
 5. Reports violations with a counterexample trace
 
 The simulator evaluates expressions by walking the AST and interpreting operators directly in Elixir. It uses the same `{:expr, ast}` representation as the emitters.
+
+Anything it cannot run is an error, never skipped: processes, `initial` constraints, a variable with no initial value, an unknown expression. `test/support/verdict_specs.ex` lists small specs with known answers, which the simulator and TLC must both give.
 
 Limitations: the simulator cannot check temporal properties (always/eventually), only safety invariants. It's not exhaustive — it samples random paths. For exhaustive verification, use TLC via `mix tlx.check`.
 

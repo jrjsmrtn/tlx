@@ -384,7 +384,7 @@ defmodule TLX.Importer.Codegen do
         _ ->
           fields
           |> Enum.map_join("\n", fn {name, default} ->
-            "  variable :#{name}, #{inspect(default)}"
+            "  variable :#{name}#{default_argument(inspect(default))}"
           end)
       end
 
@@ -469,7 +469,7 @@ defmodule TLX.Importer.Codegen do
   defp emit_variables(vars, defaults) do
     Enum.map_join(vars, "\n", fn var ->
       default = Map.get(defaults, var)
-      default_str = if default, do: ", #{format_default(default)}", else: ""
+      default_str = if default, do: default_argument(format_default(default)), else: ""
       "  variable :#{var}#{default_str}"
     end) <> "\n"
   end
@@ -494,7 +494,7 @@ defmodule TLX.Importer.Codegen do
     vars =
       (proc[:variables] || [])
       |> Enum.map_join("\n", fn v ->
-        default = if v[:default], do: ", #{format_default(v[:default])}", else: ""
+        default = if v[:default], do: default_argument(format_default(v[:default])), else: ""
         "    variable :#{v[:name]}#{default}"
       end)
 
@@ -662,9 +662,31 @@ defmodule TLX.Importer.Codegen do
   defp format_default(val) when val in ["TRUE", "true"], do: "true"
   defp format_default(val) when val in ["FALSE", "false"], do: "false"
 
+  # The empty function, as TLX emits it
+  defp format_default("[x \\in {} |-> 0]"), do: "%{}"
+
+  defp format_default("<<" <> rest),
+    do: "[#{rest |> String.trim_trailing(">>") |> format_default_elements()}]"
+
+  defp format_default("{" <> rest),
+    do: "MapSet.new([#{rest |> String.trim_trailing("}") |> format_default_elements()}])"
+
   defp format_default(val) do
-    if Regex.match?(~r/^\d+$/, val), do: val, else: ":#{val}"
+    if Regex.match?(~r/^-?\d+$/, val) or val == "nil", do: val, else: ":#{val}"
   end
+
+  # Nested lists and sets are left to the author, as other complex defaults are.
+  defp format_default_elements(inner) do
+    inner
+    |> String.split(",", trim: true)
+    |> Enum.map(&String.trim/1)
+    |> Enum.reject(&(&1 == ""))
+    |> Enum.map_join(", ", &format_default/1)
+  end
+
+  # As a second argument, Elixir takes [] for an empty list of options.
+  defp default_argument("[]"), do: ", default: []"
+  defp default_argument(source), do: ", #{source}"
 
   defp simple_literal?(expr), do: Regex.match?(~r/^(\d+|true|false|:[a-z_]+)$/, expr)
 

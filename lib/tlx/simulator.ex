@@ -10,6 +10,7 @@ defmodule TLX.Simulator do
   """
 
   alias Spark.Dsl.Extension
+  alias TLX.Action
 
   @doc """
   Run random walk simulations on a compiled spec module.
@@ -18,6 +19,11 @@ defmodule TLX.Simulator do
     * `:steps` — max steps per run (default: 100)
     * `:runs` — number of random walks (default: 1000)
     * `:seed` — random seed for reproducibility
+    * `:constants` — map of constant name to value, such as
+      `%{max: 3, nodes: [:n1, :n2]}`. Overrides values declared in the spec.
+
+  Raises `ArgumentError` for a spec it cannot run: one with processes, `initial`
+  constraints, or an expression it does not know.
 
   Returns `{:ok, stats}` or `{:error, violation, trace}`.
   """
@@ -32,17 +38,44 @@ defmodule TLX.Simulator do
     actions = Extension.get_entities(module, [:actions])
     invariants = Extension.get_entities(module, [:invariants])
 
-    constant_values = opts[:constants] || %{}
+    reject_unsupported!(module, variables)
 
     init_state =
       variables
       |> build_init()
-      |> Map.merge(build_constants(constants, constant_values))
+      |> Map.merge(build_constants(constants, Map.new(opts[:constants] || %{})))
 
-    action_list = build_actions(actions)
+    action_list = Enum.map(actions, &build_action/1)
     invariant_list = build_invariants(invariants)
 
     run_simulations(init_state, action_list, invariant_list, num_runs, max_steps)
+  end
+
+  # Anything skipped here would make the simulator report OK for a spec it did
+  # not check, so what it cannot run is an error.
+  defp reject_unsupported!(module, variables) do
+    case Extension.get_entities(module, [:processes]) do
+      [] -> :ok
+      [process | _] -> unsupported!("process #{inspect(process.name)} in #{inspect(module)}")
+    end
+
+    if Extension.get_entities(module, [:initial]) != [] do
+      unsupported!("the `initial` constraints of #{inspect(module)}")
+    end
+
+    case Enum.reject(variables, & &1.has_default?) do
+      [] ->
+        :ok
+
+      [variable | _] ->
+        raise ArgumentError,
+              "variable #{inspect(variable.name)} in #{inspect(module)} has no initial value. " <>
+                "For an empty list, write `default: []`."
+    end
+  end
+
+  defp unsupported!(what) do
+    raise ArgumentError, "the simulator cannot run #{what}. Use `mix tlx.check` instead."
   end
 
   defp run_simulations(init_state, actions, invariants, num_runs, max_steps) do
@@ -82,15 +115,19 @@ defmodule TLX.Simulator do
   end
 
   defp walk(state, actions, invariants, max_steps, step, trace) do
-    enabled = Enum.filter(actions, fn {_name, guard_fn, _transitions} -> guard_fn.(state) end)
+    enabled =
+      for {guard_fn, steps_fn} <- actions,
+          guard_fn.(state),
+          [_ | _] = steps <- [steps_fn.(state)],
+          do: steps
 
     case enabled do
       [] ->
         {:ok, step, true}
 
       _ ->
-        {_name, _guard, transitions} = Enum.random(enabled)
-        new_state = apply_transitions(transitions, state)
+        {bindings, transitions} = enabled |> random_element() |> random_element()
+        new_state = apply_transitions(transitions, state, bindings)
         new_trace = [new_state | trace]
 
         case check_invariants(invariants, new_state) do
@@ -99,6 +136,10 @@ defmodule TLX.Simulator do
         end
     end
   end
+
+  # Draws no random number when there is no choice.
+  defp random_element([only]), do: only
+  defp random_element(list), do: Enum.random(list)
 
   defp check_invariants(invariants, state) do
     Enum.reduce_while(invariants, :ok, fn {name, check_fn}, :ok ->
@@ -114,61 +155,88 @@ defmodule TLX.Simulator do
     Map.new(variables, fn var -> {var.name, var.default} end)
   end
 
+  # A constant without a value stands for itself, like a TLC model value.
   defp build_constants(constants, values) do
     Map.new(constants, fn c ->
-      {c.name, Map.get(values, c.name, c.name)}
+      declared = if c.value == nil, do: c.name, else: c.value
+      {c.name, Map.get(values, c.name, declared)}
     end)
   end
 
-  defp build_actions(actions) do
-    Enum.map(actions, fn action ->
-      guard_fn = compile_guard(action.guard)
-      transition_fns = compile_transitions(action.transitions)
-      {action.name, guard_fn, transition_fns}
-    end)
+  # Compiles an action to `{guard, steps}`. `steps` returns the ways the action
+  # can happen in a state, as `{bindings, transitions}`: one for each enabled
+  # branch, or one for each combination of picked values. The action is disabled
+  # when there are none, as in the TLA+ that TLX emits.
+  defp build_action(action) do
+    Action.reject_branch_with_pick!(action)
+    shared = compile_transitions(action.transitions)
+
+    {compile_guard(action.guard, action.name),
+     cond do
+       action.branches != [] -> branch_steps(action, shared)
+       action.with_choices != [] -> pick_steps(action, shared)
+       true -> fn _state -> [{%{}, shared}] end
+     end}
+  end
+
+  defp branch_steps(action, shared) do
+    branches =
+      Enum.map(action.branches, fn branch ->
+        {compile_guard(branch.guard, branch.name), compile_transitions(branch.transitions)}
+      end)
+
+    fn state ->
+      for {guard_fn, transitions} <- branches, guard_fn.(state), do: {%{}, shared ++ transitions}
+    end
+  end
+
+  defp pick_steps(action, shared) do
+    picked = Enum.flat_map(action.with_choices, &compile_transitions(&1.transitions))
+
+    fn state ->
+      action.with_choices
+      |> Enum.reduce([%{}], &bind_choice(&1, &2, state))
+      |> Enum.map(&{&1, shared ++ picked})
+    end
+  end
+
+  # A later set may use the names picked before it.
+  defp bind_choice(choice, all_bindings, state) do
+    for bindings <- all_bindings,
+        value <- elements(choice.set, Map.merge(state, bindings)),
+        do: Map.put(bindings, choice.variable, value)
   end
 
   defp build_invariants(invariants) do
     Enum.map(invariants, fn inv ->
-      {inv.name, compile_expr(inv.expr)}
+      {inv.name, &eval_boolean(inv.expr, &1, "invariant #{inspect(inv.name)}")}
     end)
   end
 
-  defp compile_guard(nil), do: fn _state -> true end
+  defp compile_guard(nil, _name), do: fn _state -> true end
+  defp compile_guard(expr, name), do: &eval_boolean(expr, &1, "the guard of #{inspect(name)}")
 
-  defp compile_guard({:expr, ast}) do
-    fn state -> eval_ast(ast, state) end
+  defp eval_boolean(expr, state, what) do
+    case eval_ast(expr, state) do
+      value when is_boolean(value) ->
+        value
+
+      other ->
+        raise ArgumentError, "#{what} must be true or false, got: #{inspect(other)}"
+    end
   end
 
   defp compile_transitions(transitions) do
-    Enum.map(transitions, fn t ->
-      {t.variable, compile_expr(t.expr)}
-    end)
+    Enum.map(transitions, fn t -> {t.variable, &eval_ast(t.expr, &1)} end)
   end
 
-  defp compile_expr({:expr, ast}) do
-    fn state -> eval_ast(ast, state) end
-  end
+  # Every expression reads the old state. Picked names exist only while the
+  # expressions are evaluated.
+  defp apply_transitions(transitions, state, bindings) do
+    scope = Map.merge(state, bindings)
 
-  defp compile_expr({:ite, _, _, _} = ast) do
-    fn state -> eval_ast(ast, state) end
-  end
-
-  defp compile_expr({:case_of, _} = ast) do
-    fn state -> eval_ast(ast, state) end
-  end
-
-  defp compile_expr({:let_in, _, _, _} = ast) do
-    fn state -> eval_ast(ast, state) end
-  end
-
-  defp compile_expr(literal) do
-    fn _state -> literal end
-  end
-
-  defp apply_transitions(transitions, state) do
     Enum.reduce(transitions, state, fn {var, eval_fn}, acc ->
-      Map.put(acc, var, eval_fn.(state))
+      Map.put(acc, var, eval_fn.(scope))
     end)
   end
 
@@ -176,6 +244,30 @@ defmodule TLX.Simulator do
 
   # Unwrap {:expr, ast} — appears inside ite/case_of when children use e()
   defp eval_ast({:expr, ast}, state), do: eval_ast(ast, state)
+
+  # `e(...)` written inside another `e(...)`
+  defp eval_ast({:e, meta, [ast]}, state) when is_list(meta), do: eval_ast(ast, state)
+
+  # Quantifiers. The quoted forms come first, as below.
+  defp eval_ast({op, meta, [var, set, body]}, state)
+       when op in [:forall, :exists] and is_list(meta),
+       do: eval_ast({op, var, set, body}, state)
+
+  defp eval_ast({op, var, set, body}, state) when op in [:forall, :exists] do
+    what = "the body of #{op}(#{inspect(var)}, ...)"
+    check = &eval_boolean(body, Map.put(state, var, &1), what)
+
+    if op == :forall,
+      do: Enum.all?(elements(set, state), check),
+      else: Enum.any?(elements(set, state), check)
+  end
+
+  # The generated TypeOK invariant
+  defp eval_ast({:member, var, values}, state) when is_list(values),
+    do: Map.fetch!(state, var) in values
+
+  defp eval_ast({:and_members, clauses}, state),
+    do: Enum.all?(clauses, fn {var, values} -> Map.fetch!(state, var) in values end)
 
   # ========================================
   # AST-capture forms (ops called inside e())
@@ -287,16 +379,16 @@ defmodule TLX.Simulator do
     do: eval_ast(left, state) != eval_ast(right, state)
 
   defp eval_ast({:>=, _, [left, right]}, state),
-    do: eval_ast(left, state) >= eval_ast(right, state)
+    do: eval_integer(left, state) >= eval_integer(right, state)
 
   defp eval_ast({:<=, _, [left, right]}, state),
-    do: eval_ast(left, state) <= eval_ast(right, state)
+    do: eval_integer(left, state) <= eval_integer(right, state)
 
   defp eval_ast({:>, _, [left, right]}, state),
-    do: eval_ast(left, state) > eval_ast(right, state)
+    do: eval_integer(left, state) > eval_integer(right, state)
 
   defp eval_ast({:<, _, [left, right]}, state),
-    do: eval_ast(left, state) < eval_ast(right, state)
+    do: eval_integer(left, state) < eval_integer(right, state)
 
   defp eval_ast({:+, _, [left, right]}, state),
     do: eval_ast(left, state) + eval_ast(right, state)
@@ -496,13 +588,47 @@ defmodule TLX.Simulator do
   defp eval_ast({name, _meta, context}, state) when is_atom(name) and is_atom(context),
     do: Map.fetch!(state, name)
 
-  # Literals
+  # Literals. An atom that names a variable or constant means its value, because
+  # TLX emits it as that name.
+  defp eval_ast(atom, state) when is_atom(atom), do: Map.get(state, atom, atom)
   defp eval_ast(literal, _state) when is_integer(literal), do: literal
-  defp eval_ast(literal, _state) when is_atom(literal), do: literal
   defp eval_ast(literal, _state) when is_binary(literal), do: literal
+  defp eval_ast(list, state) when is_list(list), do: Enum.map(list, &eval_ast(&1, state))
+  defp eval_ast(%{} = term, _state), do: term
+
+  defp eval_ast(other, _state) do
+    unsupported!("the expression `#{source(other)}`")
+  end
+
+  defp source(ast) do
+    Macro.to_string(ast)
+  rescue
+    _ -> inspect(ast)
+  end
+
+  # Elixir orders any two terms, so `x < :max` would be true for every number.
+  defp eval_integer(ast, state) do
+    case eval_ast(ast, state) do
+      value when is_integer(value) ->
+        value
+
+      other ->
+        raise ArgumentError,
+              "cannot compare `#{source(ast)}` by size: its value is #{inspect(other)}. " <>
+                "If it is a constant, give it a number."
+    end
+  end
+
+  defp elements(set, state), do: set |> eval_ast(state) |> to_mapset() |> MapSet.to_list()
 
   defp to_mapset(%MapSet{} = s), do: s
   defp to_mapset(list) when is_list(list), do: MapSet.new(list)
+
+  defp to_mapset(other) do
+    raise ArgumentError,
+          "#{inspect(other)} is not a set. If it is a constant, give it one: " <>
+            "`constants: %{#{if is_atom(other), do: other, else: "name"}: [...]}`."
+  end
 
   # Integer exponentiation — keeps the result as an integer (TLA+ ^ is
   # defined over Integers). `:math.pow/2` returns a float.

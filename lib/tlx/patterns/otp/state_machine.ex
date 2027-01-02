@@ -17,14 +17,15 @@ defmodule TLX.Patterns.OTP.StateMachine do
           initial: :disconnected,
           events: [
             connect:    [from: :disconnected, to: :connecting],
-            connected:  [from: :connecting,   to: :connected],
+            establish:  [from: :connecting,   to: :connected],
             disconnect: [from: :connected,    to: :disconnected]
           ]
 
         # Extend with your own properties
-        property :eventually_connected,
-          always(eventually(e(state == :connected)))
+        invariant :known, e(state != :lost)
       end
+
+  An event cannot have the name of a state: TLA+ defines both in one namespace.
 
   ## Generated entities
 
@@ -58,7 +59,14 @@ defmodule TLX.Patterns.OTP.StateMachine do
   ## Temporal properties
 
   No temporal properties are auto-generated — they require fairness assumptions
-  that depend on your specific system. Common patterns to add:
+  that depend on your specific system. Give an event `fairness: :weak` or
+  `fairness: :strong` to state one:
+
+      events: [
+        finish: [from: :busy, to: :idle, fairness: :weak]
+      ]
+
+  Common patterns to add:
 
       # Liveness: the system always eventually reaches a state
       property :eventually_idle, always(eventually(e(state == :idle)))
@@ -127,6 +135,14 @@ defmodule TLX.Patterns.OTP.StateMachine do
               "TLX.Patterns.OTP.StateMachine: event name must be an atom, got: #{inspect(name)}"
           )
 
+      if name in states,
+        do:
+          raise(CompileError,
+            description:
+              "TLX.Patterns.OTP.StateMachine: #{inspect(name)} is both an event and a state. " <>
+                "TLA+ has one namespace for both, so give the event another name"
+          )
+
       from = Keyword.fetch!(transition, :from)
       to = Keyword.fetch!(transition, :to)
 
@@ -159,11 +175,22 @@ defmodule TLX.Patterns.OTP.StateMachine do
     |> group_events()
     |> Enum.map(fn
       {name, [{from, to}]} ->
-        gen_simple_action(name, from, to)
+        gen_simple_action(name, from, to, gen_fairness(events, name))
 
       {name, transitions} ->
-        gen_branched_action(name, transitions)
+        gen_branched_action(name, transitions, gen_fairness(events, name))
     end)
+  end
+
+  # One action has one fairness, so an event listed more than once takes the
+  # strongest that is given.
+  defp gen_fairness(events, name) do
+    given = for {^name, transition} <- events, do: transition[:fairness]
+
+    case Enum.find([:strong, :weak], &(&1 in given)) do
+      nil -> []
+      fairness -> [quote(do: fairness(unquote(fairness)))]
+    end
   end
 
   defp group_events(events) do
@@ -179,16 +206,17 @@ defmodule TLX.Patterns.OTP.StateMachine do
     end)
   end
 
-  defp gen_simple_action(name, from, to) do
+  defp gen_simple_action(name, from, to, fairness) do
     quote do
       action unquote(name) do
+        unquote_splicing(fairness)
         guard(e(state == unquote(from)))
         next(:state, unquote(to))
       end
     end
   end
 
-  defp gen_branched_action(name, transitions) do
+  defp gen_branched_action(name, transitions, fairness) do
     branches =
       Enum.map(transitions, fn {from, to} ->
         branch_name = :"from_#{from}"
@@ -203,7 +231,8 @@ defmodule TLX.Patterns.OTP.StateMachine do
 
     quote do
       action unquote(name) do
-        (unquote_splicing(branches))
+        unquote_splicing(fairness)
+        unquote_splicing(branches)
       end
     end
   end

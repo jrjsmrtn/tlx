@@ -51,7 +51,7 @@ defmodule TLX.Emitter.Symbols do
 
   defp emit_variables(variables) do
     Enum.map_join(variables, "\n", fn var ->
-      default = if var.default != nil, do: ", #{fmt_val(var.default)}", else: ""
+      default = if var.has_default?, do: ", #{fmt_val(var.default)}", else: ""
       indent(1, "variable :#{var.name}#{default}")
     end) <> "\n"
   end
@@ -127,7 +127,7 @@ defmodule TLX.Emitter.Symbols do
     lines =
       lines ++
         Enum.map(process.variables, fn var ->
-          default = if var.default != nil, do: ", #{fmt_val(var.default)}", else: ""
+          default = if var.has_default?, do: ", #{fmt_val(var.default)}", else: ""
           indent(depth + 1, "variable :#{var.name}#{default}")
         end)
 
@@ -165,6 +165,8 @@ defmodule TLX.Emitter.Symbols do
   defp fmt_val({:expr, _} = expr), do: fmt(expr)
   defp fmt_val({:forall, _, _, _} = q), do: fmt(q)
   defp fmt_val({:exists, _, _, _} = q), do: fmt(q)
+  # Shown as the spec writes them
+  defp fmt_val(val) when is_list(val) or is_map(val), do: inspect(val)
   defp fmt_val(val), do: fmt(val)
 
   defp indent(depth, text), do: String.duplicate("  ", depth) <> text

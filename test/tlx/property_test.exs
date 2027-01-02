@@ -112,7 +112,7 @@ defmodule TLX.PropertyTest do
     defmodule QuantifierSpec do
       use TLX.Spec
 
-      variable(:flags, [])
+      variable(:flags, default: [])
 
       constant(:nodes)
 

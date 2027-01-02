@@ -9,20 +9,33 @@ defmodule Mix.Tasks.Tlx.Simulate do
 
       mix tlx.simulate MyApp.MySpec
       mix tlx.simulate MyApp.MySpec --steps 200 --runs 5000
+      mix tlx.simulate MyApp.MySpec --constant 'max=3' --model-values 'nodes=n1,n2'
 
   ## Options
 
     * `--steps` - Max steps per run (default: 100)
     * `--runs` - Number of random walks (default: 1000)
     * `--seed` - Random seed for reproducibility
+    * `--constant`, `-c` - Bind a constant to a number, boolean or name
+      (repeatable). Overrides a value declared in the spec
+    * `--model-values`, `-m` - Bind a constant to a set (repeatable)
+
+  Specs with processes or `initial` constraints are refused, because the
+  simulator cannot run them. Use `mix tlx.check` for those.
   """
 
   use Mix.Task
 
   @shortdoc "Run random walk simulations on a TLX.Spec module"
 
-  @switches [steps: :integer, runs: :integer, seed: :integer]
-  @aliases [s: :steps, r: :runs]
+  @switches [
+    steps: :integer,
+    runs: :integer,
+    seed: :integer,
+    constant: [:string, :keep],
+    model_values: [:string, :keep]
+  ]
+  @aliases [s: :steps, r: :runs, c: :constant, m: :model_values]
 
   @impl Mix.Task
   def run(args) do
@@ -44,7 +57,10 @@ defmodule Mix.Tasks.Tlx.Simulate do
   end
 
   defp do_simulate(module, opts) do
-    sim_opts = Keyword.take(opts, [:steps, :runs, :seed])
+    sim_opts =
+      opts
+      |> Keyword.take([:steps, :runs, :seed])
+      |> Keyword.put(:constants, TLX.ConstantArgs.for_simulator(opts))
 
     Mix.shell().info(
       "Simulating #{module} (#{sim_opts[:runs] || 1000} runs, #{sim_opts[:steps] || 100} max steps)..."

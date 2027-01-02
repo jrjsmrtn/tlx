@@ -23,6 +23,8 @@ defmodule TLX.TLC do
     * `:tla2tools` — path to tla2tools.jar (default: auto-detect)
     * `:workers` — number of TLC worker threads (default: "auto")
     * `:deadlock` — if `false`, suppress deadlock checking (default: true)
+    * `:tmp_dir` — where Java unpacks the standard modules. Runs at the same time
+      need different ones, because they delete each other's files
   """
   def check(tla_path, cfg_path, opts \\ []) do
     jar = opts[:tla2tools] || find_tla2tools()
@@ -30,7 +32,7 @@ defmodule TLX.TLC do
     check_deadlock = Keyword.get(opts, :deadlock, true)
 
     if jar do
-      run_tlc(jar, tla_path, cfg_path, workers, check_deadlock)
+      run_tlc(jar, tla_path, cfg_path, workers, check_deadlock, opts[:tmp_dir])
     else
       {:error, :jar_not_found,
        "tla2tools.jar not found. Download from https://github.com/tlaplus/tlaplus/releases " <>
@@ -38,11 +40,14 @@ defmodule TLX.TLC do
     end
   end
 
-  defp run_tlc(jar, tla_path, cfg_path, workers, check_deadlock) do
+  defp run_tlc(jar, tla_path, cfg_path, workers, check_deadlock, tmp_dir) do
     deadlock_flag = if check_deadlock, do: [], else: ["-deadlock"]
 
+    tmp_flag = if tmp_dir, do: ["-Djava.io.tmpdir=#{tmp_dir}"], else: []
+
     args =
-      ["-cp", jar, "tlc2.TLC", "-tool", "-config", cfg_path, "-workers", workers] ++
+      tmp_flag ++
+        ["-cp", jar, "tlc2.TLC", "-tool", "-config", cfg_path, "-workers", workers] ++
         deadlock_flag ++ ["-cleanup", tla_path]
 
     case System.cmd("java", args, stderr_to_stdout: true) do
