@@ -20,7 +20,7 @@ TLX is a Spark DSL for writing TLA+/PlusCal specifications in Elixir with TLC mo
 - Actions: `action :name do guard(...); next :var, value end`
 - Branches: `branch :name do ... end` inside actions for non-deterministic choice
 - Pick: `pick :var, :set do ... end` for non-deterministic selection. The set is a name, a list or a set expression. Do not combine with `branch` in one action
-- Processes: `process :worker do set(:procs); variable :state, :idle; action ... end`. Each member of the set has its own `state`, and `self` is the member that acts. Outside the process, read one member: `forall(:p, :procs, e(at(state, p) != :bad))`. No PlusCal output
+- Processes: `process :worker do set(:procs); variable :state, :idle; action ... end`. Each member of the set has its own `state`, and `self` is the member that acts. Outside the process, read one member: `forall(:p, :procs, e(at(state, p) != :bad))`. PlusCal output leaves out fairness, so check liveness with `mix tlx.check`
 - Names: an action, invariant or property cannot have the name of an atom used as a value
 - Invariants: `invariant :name, e(boolean_expression)`
 - Properties: `property :name, always(eventually(e(...)))`

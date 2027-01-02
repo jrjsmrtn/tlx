@@ -2,7 +2,7 @@
 
 **Target Version**: v0.5.10 for the importer fix, v0.5.11 for the rest
 **Phase**: Model Checking Correctness
-**Status**: Part 1 released in v0.5.10, part 2 planned
+**Status**: Part 1 released in v0.5.10, part 2 implemented
 
 ## Goal
 
@@ -110,6 +110,8 @@ and model values in one file has not been tried.
 
 ## Open questions, for ADR-0019
 
+All four are decided there. Fairness is left out, with a comment.
+
 - **Fairness.** PlusCal can make a process or algorithm fair as a whole. TLX makes
   each action fair, which is stronger, and the two agree only when there is one
   action. Safety does not depend on fairness, so the proposal is to keep writing
@@ -144,12 +146,12 @@ Part 1:
 
 Part 2:
 
-- [ ] Every row of `TLX.VerdictSpecs`, processes included, gives the same answer
+- [x] Every row of `TLX.VerdictSpecs`, processes included, gives the same answer
       through PlusCal C, PlusCal P and TLA+, or raises a documented error
-- [ ] `Once`, `Swap`, `Toggle` and `Init` join the table
-- [ ] TLC runs on PlusCal output with deadlock checking on for specs that never stop
-- [ ] The `.cfg` that TLX writes works with its PlusCal output unedited
-- [ ] TLA+ output is unchanged
+- [x] `Once`, `Swap`, `Toggle` and `Init` join the table
+- [x] TLC runs on PlusCal output with deadlock checking on for specs that never stop
+- [x] The `.cfg` that TLX writes works with its PlusCal output unedited
+- [x] TLA+ output is unchanged
 - [ ] All pre-push gates and CI pass
 
 ## Risk

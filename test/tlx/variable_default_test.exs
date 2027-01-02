@@ -71,8 +71,9 @@ defmodule TLX.VariableDefaultTest do
 
       assert TLA.emit(module) =~ "CONSTANTS a, nil\n"
       assert Config.emit(module) =~ "CONSTANT nil = nil\n"
-      assert PlusCalC.emit(module) =~ ~s(v = "nil")
-      assert PlusCalP.emit(module) =~ ~s(v = "nil")
+      assert PlusCalC.emit(module) =~ "CONSTANTS a, nil\n"
+      assert PlusCalC.emit(module) =~ "v = nil"
+      assert PlusCalP.emit(module) =~ "v = nil"
     end
 
     test "is not declared in a spec that does not use it" do

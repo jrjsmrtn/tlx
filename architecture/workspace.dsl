@@ -33,7 +33,7 @@ workspace "TLX" "Spark DSL for TLA+/PlusCal specifications in Elixir" {
 
             emitters = container "Emitters" "TLA+, PlusCal (C/P), Elixir, Symbols, Config, DOT, Mermaid, PlantUML, D2" "Elixir" "Emitter" {
                 tla = component "TLA+ Emitter" "Generates .tla files with CONSTANTS, Init, Next, Spec"
-                plusCalC = component "PlusCal C Emitter" "C-syntax (braces) with while/either wrapping"
+                plusCalC = component "PlusCal C Emitter" "C-syntax (braces): a macro per action, in one loop"
                 plusCalP = component "PlusCal P Emitter" "P-syntax (begin/end)"
                 elixirEmitter = component "Elixir Emitter" "Round-trip DSL source"
                 symbols = component "Symbols Emitter" "TLX DSL with Unicode math notation"

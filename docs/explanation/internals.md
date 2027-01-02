@@ -69,7 +69,7 @@ All emitters follow the same pattern:
 
 `TLX.Emitter.Format` (`lib/tlx/emitter/format.ex`) is the shared AST formatter. It's parameterized by symbol tables — maps that control output syntax. See [ADR-0006](../adr/0006-shared-format-module-with-symbol-tables.md).
 
-Four symbol tables: `tla_symbols`, `pluscal_symbols`, `unicode_symbols`, `elixir_symbols`. Each emitter picks one:
+Three symbol tables: `tla_symbols`, `unicode_symbols`, `elixir_symbols`. Each emitter picks one:
 
 ```elixir
 @symbols Format.tla_symbols()
@@ -92,7 +92,7 @@ Key functions:
 
 ### PlusCal Emitters
 
-`TLX.Emitter.PlusCalC` and `TLX.Emitter.PlusCalP` generate PlusCal C-syntax (braces) and P-syntax (begin/end) respectively. Single-process specs with multiple actions are wrapped in `while(TRUE) { either/or }`. See [ADR-0009](../adr/0009-pluscal-multi-action-wrapping.md). Both raise an error for a spec with processes.
+`TLX.Emitter.PlusCalC` and `TLX.Emitter.PlusCalP` generate PlusCal C-syntax (braces) and P-syntax (begin/end) respectively. Both call `TLX.Emitter.PlusCal`, which writes each action as a macro and one loop that chooses between them. See [ADR-0019](../adr/0019-pluscal-macros-in-one-loop.md).
 
 ### Config Emitter
 
@@ -172,6 +172,8 @@ A CI gate at `test/integration/emitter_coverage_test.exs` asserts parser coverag
 | `lib/tlx/expr.ex`                         | `e()` macro for expression capture               |
 | `lib/tlx/emitter/format.ex`               | Shared AST formatter with symbol tables          |
 | `lib/tlx/emitter/tla.ex`                  | TLA+ emitter                                     |
+| `lib/tlx/emitter/pluscal.ex`              | PlusCal emitter, for both syntaxes               |
+| `lib/tlx/emitter/temporal.ex`             | Temporal properties, for TLA+ and PlusCal        |
 | `lib/tlx/emitter/pluscal_c.ex`            | PlusCal C-syntax emitter                         |
 | `lib/tlx/emitter/pluscal_p.ex`            | PlusCal P-syntax emitter                         |
 | `lib/tlx/emitter/config.ex`               | TLC .cfg file emitter                            |

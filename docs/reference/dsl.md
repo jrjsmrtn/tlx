@@ -236,7 +236,7 @@ invariant :one_at_a_time,
 
 Using `local_state` there without `at` is a compile error. See [ADR-0018](../adr/0018-what-a-process-means.md).
 
-PlusCal output does not support processes yet, and raises an error. Use `mix tlx.emit --format tla` or `mix tlx.check`.
+PlusCal output supports processes, without their fairness. See [ADR-0019](../adr/0019-pluscal-macros-in-one-loop.md).
 
 ## Refinement
 

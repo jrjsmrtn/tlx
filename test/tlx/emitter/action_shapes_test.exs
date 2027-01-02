@@ -12,14 +12,18 @@ defmodule TLX.Emitter.ActionShapesTest do
     tla = TLA.emit(V.BranchShared)
     assert length(String.split(tla, "n' = n + 1")) == 3
     refute tla =~ "UNCHANGED"
-    for emitter <- [PlusCalC, PlusCalP], do: assert(emitter.emit(V.BranchShared) =~ "n := n + 1;")
+
+    for emitter <- [PlusCalC, PlusCalP],
+        do: assert(emitter.emit(V.BranchShared) =~ "n := n + 1 || x := ")
   end
 
   test "picks are nested, and transitions beside them are kept" do
     assert TLA.emit(V.TwoPicks) =~ "\\E v \\in {1, 2} : \\E w \\in {3, 4} :"
     refute TLA.emit(V.TwoPicks) =~ "UNCHANGED"
     assert TLA.emit(V.PickShared) =~ "n' = n + 1"
-    for emitter <- [PlusCalC, PlusCalP], do: assert(emitter.emit(V.PickShared) =~ "n := n + 1;")
+
+    for emitter <- [PlusCalC, PlusCalP],
+        do: assert(emitter.emit(V.PickShared) =~ "n := n + 1 || x := ")
   end
 
   test "pick formats every kind of set" do

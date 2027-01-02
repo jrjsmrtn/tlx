@@ -207,10 +207,10 @@ defmodule TLX.AtomsDeclarationTest do
       assert output =~ "constant :max_cycles, 3"
     end
 
-    test "PlusCal writes atoms as strings and does not declare them" do
+    test "PlusCal declares atoms as constants, as TLA+ does" do
       output = PlusCalC.emit(Door)
-      assert output =~ "CONSTANTS max_cycles\n"
-      assert output =~ ~s("closed")
+      assert output =~ "CONSTANTS max_cycles, closed, jammed, open\n"
+      assert output =~ "state = closed"
     end
   end
 end

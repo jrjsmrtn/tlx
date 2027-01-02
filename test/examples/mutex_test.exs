@@ -28,8 +28,8 @@ defmodule Examples.MutexTest do
       output = PlusCalC.emit(Examples.Mutex)
 
       assert output =~ "(* --algorithm Mutex"
-      assert output =~ "p1_try:"
-      assert output =~ "p2_enter:"
+      assert output =~ "macro p1_try() {"
+      assert output =~ "p2_enter();"
     end
 
     test "turn is set in try phase (entry), not exit" do

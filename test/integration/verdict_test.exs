@@ -10,7 +10,6 @@ defmodule TLX.Integration.VerdictTest do
 
   @moduletag :integration
 
-  alias Spark.Dsl.Extension
   alias TLX.Emitter.{Config, PlusCalC, PlusCalP, TLA}
   alias TLX.{PlusCalRoundTrip, SANYHelper, TLC, VerdictSpecs}
 
@@ -44,7 +43,7 @@ defmodule TLX.Integration.VerdictTest do
   end
 
   test "TLC agrees with the table", %{dir: dir} do
-    assert_all(VerdictSpecs.all(), &tlc_verdict(&1, dir))
+    assert_all(VerdictSpecs.for_tlc(), &tlc_verdict(&1, dir))
   end
 
   test "TLC agrees with the expected result of every example", %{dir: dir} do
@@ -52,7 +51,7 @@ defmodule TLX.Integration.VerdictTest do
   end
 
   # The same answer, and the same number of states. Properties are left out,
-  # because PlusCal output does not have them.
+  # because PlusCal output leaves out those that need fairness.
   test "an example imported from PlusCal behaves like the original", %{dir: dir} do
     examples = PlusCalRoundTrip.examples()
 
@@ -131,29 +130,28 @@ defmodule TLX.Integration.VerdictTest do
   defp liveness(other), do: other
 
   for emitter <- [PlusCalC, PlusCalP] do
-    test "#{inspect(emitter)} output translates and parses", %{dir: dir} do
-      check = fn {module, verdict, _constants} ->
-        {tla, _cfg} = write(module, unquote(emitter).emit(module), [], dir)
-
-        with {:ok, _} <- SANYHelper.pcal_trans(tla), {:ok, _} <- SANYHelper.sany_check(tla) do
-          verdict
-        end
-      end
-
-      # PlusCal refuses a spec with processes rather than change its meaning.
-      {with_processes, others} =
-        Enum.split_with(VerdictSpecs.all(), fn {module, _, _} ->
-          Extension.get_entities(module, [:processes]) != []
-        end)
-
-      assert with_processes != []
-
-      for {module, _, _} <- with_processes do
-        assert_raise ArgumentError, ~r/processes/, fn -> unquote(emitter).emit(module) end
-      end
-
-      assert_all(others, check)
+    test "TLC agrees with the table, through #{inspect(emitter)}", %{dir: dir} do
+      assert_all(VerdictSpecs.for_tlc(), &pluscal_verdict(unquote(emitter), &1, false, dir))
     end
+
+    test "TLC agrees with the examples, through #{inspect(emitter)}", %{dir: dir} do
+      assert_all(@examples, &pluscal_verdict(unquote(emitter), &1, false, dir))
+    end
+
+    test "#{inspect(emitter)} output stops only where the TLA+ does", %{dir: dir} do
+      # These never stop, so checking for deadlocks must find none.
+      endless = [VerdictSpecs.Toggle, VerdictSpecs.Swap, VerdictSpecs.ProcTwoOfThree]
+      table = Enum.filter(VerdictSpecs.for_tlc(), &(elem(&1, 0) in endless))
+      assert length(table) == 3
+      assert_all(table, &pluscal_verdict(unquote(emitter), &1, true, dir))
+    end
+  end
+
+  defp pluscal_verdict(emitter, {module, _verdict, constants}, deadlock, dir) do
+    {tla, cfg} = write(module, emitter.emit(module), constants, dir, format: :pluscal)
+
+    with {:ok, _} <- SANYHelper.pcal_trans(tla),
+         do: verdict(TLC.check(tla, cfg, Keyword.put(tlc_opts(tla), :deadlock, deadlock)))
   end
 
   # Runs the checks in parallel, and reports every disagreement at once.
@@ -176,12 +174,12 @@ defmodule TLX.Integration.VerdictTest do
     {tla, cfg} = write(module, TLA.emit(module), constants, dir)
 
     # Many of these specs stop on purpose.
-    case TLC.check(tla, cfg, tlc_opts(tla)) do
-      {:ok, _result} -> :holds
-      {:error, {:invariant, _name}, _result} -> :violated
-      {:error, kind, result} -> {kind, String.slice(result.raw, -1500, 1500)}
-    end
+    verdict(TLC.check(tla, cfg, tlc_opts(tla)))
   end
+
+  defp verdict({:ok, _result}), do: :holds
+  defp verdict({:error, {:invariant, _name}, _result}), do: :violated
+  defp verdict({:error, kind, result}), do: {kind, String.slice(result.raw, -1500, 1500)}
 
   defp tlc_opts(tla) do
     [
@@ -193,7 +191,7 @@ defmodule TLX.Integration.VerdictTest do
   end
 
   # Each spec gets its own directory, because the tools leave files behind.
-  defp write(module, tla, constants, dir) do
+  defp write(module, tla, constants, dir, opts \\ []) do
     name = module |> Module.split() |> List.last()
     dir = Path.join(dir, name)
     File.mkdir_p!(dir)
@@ -203,7 +201,10 @@ defmodule TLX.Integration.VerdictTest do
 
     File.write!(
       Path.join(dir, name <> ".cfg"),
-      Config.emit(module, model_values: Map.new(sets), constant_values: Map.new(scalars))
+      Config.emit(
+        module,
+        [model_values: Map.new(sets), constant_values: Map.new(scalars)] ++ opts
+      )
     )
 
     {Path.join(dir, name <> ".tla"), Path.join(dir, name <> ".cfg")}

@@ -26,6 +26,8 @@ mix tlx.emit MySpec --output spec.tla      # write to file
 
 The `dot` format generates a GraphViz digraph. The `mermaid` format generates a Mermaid `stateDiagram-v2` that renders natively in GitHub, hexdocs, GitLab, and Obsidian markdown. The `plantuml` format generates PlantUML `@startuml`/`@enduml` (for enterprise tools, Confluence, IntelliJ). The `d2` format generates D2 (Terrastruct) diagrams. All diagram formats work best for specs with atom-valued state variables.
 
+The `pluscal-c` and `pluscal-p` formats need `pcal.trans` before TLC can check them. They leave out fairness, refinements, and the properties that can depend on fairness, and a comment in the file names what is missing. They raise an error for an `initial` constraint other than `x == value` or `in_set(x, set)`, and for a name that is a PlusCal keyword. `TLX.Emitter.Config.emit(MySpec, format: :pluscal)` writes the `.cfg` to use with them. To check liveness, use `mix tlx.check`.
+
 ## mix tlx.check
 
 Emit TLA+ and run TLC model checker.

@@ -4,7 +4,7 @@ Date: 2027-01-02
 
 ## Status
 
-Accepted
+Accepted. [ADR-0019](0019-pluscal-macros-in-one-loop.md) replaces point 2.
 
 ## Context
 
