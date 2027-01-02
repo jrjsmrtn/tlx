@@ -156,6 +156,12 @@ defmodule TLX.VerdictSpecs do
      []},
     {:EmptyRange, :holds,
      "variable :n, 0\naction :go do\n next :n, e(cardinality(range(2, 0)))\nend\ninvariant :safe, e(n == 0)",
+     []},
+    {:MapIntegerKeys, :violated,
+     "variable :m, %{1 => 0, 2 => 5}\naction :go do\n guard(e(at(m, 1) < 3))\n next :m, e(except(m, 1, at(m, 1) + 1))\nend\ninvariant :safe, e(at(m, 1) + at(m, 2) < 8)",
+     []},
+    {:MapOtherKeys, :holds,
+     "variable :m, %{\"k\" => %{true => 1}}\nvariable :x, %{}\nvariable :n, 0\naction :go do\n next :n, e(at(at(m, \"k\"), true))\nend\ninvariant :safe, e(n <= 1)",
      []}
   ]
 

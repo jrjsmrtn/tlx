@@ -32,10 +32,12 @@ defmodule TLX.Emitter.Elixir do
       emit_atoms(Atoms.declared(module)),
       emit_variables(variables),
       emit_constants(constants),
+      module |> Extension.get_entities([:initial]) |> emit_initial(),
       emit_actions(actions, 1),
       invariants |> Enum.reject(&generated?/1) |> emit_invariants(),
       emit_processes(processes),
       emit_properties(properties),
+      module |> Extension.get_entities([:refinements]) |> emit_refinements(),
       "end"
     ]
     |> Enum.reject(&is_nil/1)
@@ -81,6 +83,27 @@ defmodule TLX.Emitter.Elixir do
     end) <> "\n"
   end
 
+  defp emit_initial([]), do: nil
+
+  defp emit_initial(constraints) do
+    lines = Enum.map(constraints, &indent(2, "constraint #{fmt_val(&1.expr)}"))
+    Enum.join([indent(1, "initial do")] ++ lines ++ [indent(1, "end")], "\n") <> "\n"
+  end
+
+  defp emit_refinements([]), do: nil
+
+  defp emit_refinements(refinements) do
+    Enum.map_join(refinements, "\n\n", fn refinement ->
+      lines =
+        Enum.map(refinement.mappings, fn mapping ->
+          indent(2, "mapping :#{mapping.variable}, #{fmt_val(mapping.expr)}")
+        end)
+
+      header = "refines #{inspect(refinement.module)} do"
+      Enum.join([indent(1, header)] ++ lines ++ [indent(1, "end")], "\n")
+    end) <> "\n"
+  end
+
   defp emit_actions([], _depth), do: nil
 
   defp emit_actions(actions, depth) do
@@ -106,9 +129,19 @@ defmodule TLX.Emitter.Elixir do
 
     lines = lines ++ Enum.map(action.transitions, &emit_transition(&1, depth + 1))
     lines = lines ++ Enum.map(action.branches, &emit_branch(&1, depth + 1))
+    lines = lines ++ Enum.map(action.with_choices, &emit_pick(&1, depth + 1))
 
     body = Enum.join(lines, "\n")
     indent(depth, "action :#{action.name} do\n#{body}\n#{indent(depth, "end")}")
+  end
+
+  defp emit_pick(pick, depth) do
+    lines =
+      ["pick :#{pick.variable}, #{fmt_own_set(pick.set)} do"]
+      |> Enum.map(&indent(depth, &1))
+      |> Enum.concat(Enum.map(pick.transitions, &emit_transition(&1, depth + 1)))
+
+    Enum.join(lines ++ [indent(depth, "end")], "\n")
   end
 
   defp emit_transition(t, depth) do

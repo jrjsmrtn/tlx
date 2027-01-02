@@ -166,12 +166,12 @@ defmodule TLX.Emitter.PlusCalTest do
       end
     end
 
-    # The importer does not read EXTENDS. Atoms are imported as constants too, so
+    # Atoms are imported as constants too, so
     # the order of CONSTANTS can change. Fairness is not in the file.
     defp normal(text) do
       text
       |> String.split("\n")
-      |> Enum.reject(&(&1 =~ ~r/^(EXTENDS|CONSTANTS|\\\* Left out)/))
+      |> Enum.reject(&(&1 =~ ~r/^(CONSTANTS|\\\* Left out)/))
       |> Enum.join()
       |> String.replace(~r/MODULE \w+|algorithm \w+|[()\s]/, "")
     end

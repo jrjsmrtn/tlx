@@ -5,7 +5,7 @@ documentation, PRs, or wikis.
 
 ## Prerequisites
 
-- TLX installed (`{:tlx, "~> 0.4.0"}`)
+- TLX installed (`{:tlx, "~> 0.5.0"}`)
 - A compiled TLX spec module
 
 ## 1. Define a spec

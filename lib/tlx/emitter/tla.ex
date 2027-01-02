@@ -40,7 +40,7 @@ defmodule TLX.Emitter.TLA do
 
     [
       emit_header(module_name),
-      emit_extends(extra_extends),
+      emit_extends(Enum.uniq(extra_extends ++ Format.modules_for(all_variables))),
       emit_constants(constants, atom_values),
       emit_variables(all_variables),
       emit_vars_tuple(var_names),
