@@ -425,11 +425,12 @@ defmodule TLX.Simulator do
   defp eval_ast({:*, _, [left, right]}, state),
     do: eval_ast(left, state) * eval_ast(right, state)
 
+  # TLA+ rounds down, and the remainder is never negative.
   defp eval_ast({:div, _, [left, right]}, state),
-    do: div(eval_ast(left, state), eval_ast(right, state))
+    do: Integer.floor_div(eval_ast(left, state), eval_ast(right, state))
 
   defp eval_ast({:rem, _, [left, right]}, state),
-    do: rem(eval_ast(left, state), eval_ast(right, state))
+    do: Integer.mod(eval_ast(left, state), eval_ast(right, state))
 
   defp eval_ast({:**, _, [left, right]}, state),
     do: integer_pow(eval_ast(left, state), eval_ast(right, state))
@@ -559,7 +560,8 @@ defmodule TLX.Simulator do
 
   # Range set
   defp eval_ast({:range, a, b}, state),
-    do: MapSet.new(eval_ast(a, state)..eval_ast(b, state))
+    # Empty when a > b, as in TLA+
+    do: MapSet.new(eval_ast(a, state)..eval_ast(b, state)//1)
 
   # Sequence operations
   defp eval_ast({:seq_len, s}, state), do: length(eval_ast(s, state))

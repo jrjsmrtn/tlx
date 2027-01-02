@@ -210,7 +210,7 @@ defmodule TLX.Emitter.TLA do
 
     transition_parts =
       Enum.map(transitions, fn t ->
-        "/\\ #{Atom.to_string(t.variable)}' = #{format_expr(t.expr)}"
+        "/\\ #{Atom.to_string(t.variable)}' = #{Format.format_assigned(t.expr, @symbols)}"
       end)
 
     unchanged =
@@ -229,7 +229,7 @@ defmodule TLX.Emitter.TLA do
 
     transition_parts =
       Enum.map(transitions, fn t ->
-        "    /\\ #{Atom.to_string(t.variable)}' = #{format_expr(t.expr)}"
+        "    /\\ #{Atom.to_string(t.variable)}' = #{Format.format_assigned(t.expr, @symbols)}"
       end)
 
     unchanged =

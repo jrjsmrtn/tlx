@@ -251,9 +251,10 @@ Sprint 16 — Proper parsers and AST-based code gen:
 
 ## Proposed Sprints
 
-| Sprint | Phase   | Plan                                                                     |
-| ------ | ------- | ------------------------------------------------------------------------ |
-| 44     | Tooling | State/transition coverage — verify ExUnit tests exercise all spec states |
+| Sprint | Phase                      | Plan                                                                                                   |
+| ------ | -------------------------- | ------------------------------------------------------------------------------------------------------ |
+| 78     | Model Checking Correctness | Brackets in emitted expressions (v0.5.12, part 1 done), then importers that report what they leave out |
+| 44     | Tooling                    | State/transition coverage — verify ExUnit tests exercise all spec states                               |
 
 ### Sprint 44: State/Transition Coverage
 

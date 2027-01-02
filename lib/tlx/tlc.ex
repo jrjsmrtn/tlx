@@ -9,6 +9,7 @@ defmodule TLX.TLC do
 
   # TLC tool-mode message codes
   @msg_invariant_violated 2110
+  @msg_invariant_violated_initial 2107
   @msg_deadlock 2114
   @msg_temporal_violated 2116
   @msg_trace_state 2217
@@ -106,7 +107,7 @@ defmodule TLX.TLC do
 
   defp extract_violation(messages) do
     Enum.find_value(messages, fn
-      {@msg_invariant_violated, _, body} ->
+      {code, _, body} when code in [@msg_invariant_violated, @msg_invariant_violated_initial] ->
         case Regex.run(~r/Invariant (\w+) is violated/, body) do
           [_, name] -> {:invariant, name}
           nil -> :invariant
@@ -125,7 +126,10 @@ defmodule TLX.TLC do
 
   defp extract_trace(messages) do
     messages
-    |> Enum.filter(fn {code, _, _} -> code == @msg_trace_state end)
+    # A violation in the first state has that state in its own message.
+    |> Enum.filter(fn {code, _, _} ->
+      code in [@msg_trace_state, @msg_invariant_violated_initial]
+    end)
     |> Enum.map(fn {_, _, body} ->
       # Strip the "N: <action description>" prefix line, keep variable assignments
       body

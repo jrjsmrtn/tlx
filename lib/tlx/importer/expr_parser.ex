@@ -59,7 +59,7 @@ defmodule TLX.Importer.ExprParser do
     "\\intersect" => :intersect,
     "\\X" => :cross,
     "\\ " => :difference,
-    "\\o" => :seq_concat,
+    "\\o" => :concat,
     "~>" => :leads_to,
     "\\U" => :until,
     "\\W" => :weak_until,
