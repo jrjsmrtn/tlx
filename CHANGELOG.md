@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.9] - 2027-01-02
+
 **Specs with processes change meaning, and may now fail.** TLC used to check a single worker, whatever the set, so its OK could be wrong. Run `mix tlx.check` again on specs that use `process`.
 
 ### Security (Sprint 76)

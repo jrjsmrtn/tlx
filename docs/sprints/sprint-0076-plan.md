@@ -131,7 +131,7 @@ Sprint 77 must find them another place.
 - [x] A process spec is checked with a set of one, two and three members
 - [x] PlusCal raises an error for every spec with processes
 - [x] Specs without processes emit the same output as before
-- [ ] All pre-push gates and CI pass
+- [x] All pre-push gates and CI pass
 
 ## Risk
 
