@@ -20,6 +20,10 @@ defmodule TLX.Extractor.AshStateMachine do
   Requires `ash_state_machine` to be available. Returns an error if not.
   """
 
+  # An optional dependency. When it is there, the compiler checks the calls to it.
+  unless Code.ensure_loaded?(AshStateMachine.Info),
+    do: @compile({:no_warn_undefined, AshStateMachine.Info})
+
   @doc """
   Extract state machine structure from a compiled Ash resource with AshStateMachine.
   """

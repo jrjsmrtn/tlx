@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- TLX compiles without warnings in a project that does not have Ash, Reactor or `file_system`. There were eight.
+- The package no longer holds four images that are not in the repository.
+
 ## [0.5.15] - 2027-01-02
 
 **Coming from 0.5.7?** Read [How to Upgrade from 0.5.7](https://github.com/jrjsmrtn/tlx/blob/main/docs/howto/upgrade-from-0.5.7.md).

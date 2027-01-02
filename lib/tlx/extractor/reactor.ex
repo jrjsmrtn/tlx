@@ -19,6 +19,9 @@ defmodule TLX.Extractor.Reactor do
       result.return      #=> :store
   """
 
+  # An optional dependency. When it is there, the compiler checks the calls to it.
+  unless Code.ensure_loaded?(Reactor.Info), do: @compile({:no_warn_undefined, Reactor.Info})
+
   @doc """
   Extract workflow structure from a compiled Reactor module.
   """
