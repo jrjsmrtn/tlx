@@ -32,6 +32,7 @@ defmodule TLX.Emitter.TLA do
     var_names = Enum.map(all_variables, & &1.name)
 
     module_name = module_name(module)
+    Enum.each(properties, &reject_until!(&1, module))
 
     [
       emit_header(module_name),
@@ -41,9 +42,9 @@ defmodule TLX.Emitter.TLA do
       emit_vars_tuple(var_names),
       emit_init(all_variables, init_constraints),
       emit_actions(all_actions, MapSet.new(var_names)),
-      emit_next(all_actions),
+      emit_next(all_actions, var_names),
       emit_fairness(actions, processes, var_names),
-      emit_spec(actions, processes),
+      emit_spec(actions, processes, var_names),
       emit_refinements(refinements),
       emit_invariants(invariants),
       emit_properties(properties),
@@ -90,6 +91,8 @@ defmodule TLX.Emitter.TLA do
     "VARIABLES #{names}\n"
   end
 
+  defp emit_init([], []), do: nil
+
   defp emit_init(variables, init_constraints) do
     var_clauses =
       variables
@@ -105,8 +108,10 @@ defmodule TLX.Emitter.TLA do
 
     clauses = var_clauses ++ custom_clauses
 
+    # Spec refers to Init, so it must exist even when nothing is constrained.
+    # TLC then reports the variables that have no initial value.
     case clauses do
-      [] -> nil
+      [] -> "Init == TRUE\n"
       _ -> "Init ==\n#{Enum.join(clauses, "\n")}\n"
     end
   end
@@ -219,9 +224,10 @@ defmodule TLX.Emitter.TLA do
     transition_parts ++ unchanged
   end
 
-  defp emit_next([]), do: nil
+  defp emit_next([], []), do: nil
+  defp emit_next([], _var_names), do: "Next == UNCHANGED vars\n"
 
-  defp emit_next(actions) do
+  defp emit_next(actions, _var_names) do
     clauses = Enum.map_join(actions, "\n    \\/ ", &Atom.to_string(&1.name))
     "Next ==\n    \\/ #{clauses}\n"
   end
@@ -260,7 +266,10 @@ defmodule TLX.Emitter.TLA do
 
   defp fairness_clause(_), do: []
 
-  defp emit_spec(actions, processes) do
+  # Without variables there is no state to specify, and `vars` is not defined.
+  defp emit_spec(_actions, _processes, []), do: nil
+
+  defp emit_spec(actions, processes, _var_names) do
     has_fairness =
       Enum.any?(actions, & &1.fairness) ||
         Enum.any?(processes, fn p ->
@@ -325,18 +334,30 @@ defmodule TLX.Emitter.TLA do
     "===="
   end
 
+  # TLA+ has no until operators, so SANY and TLC reject the whole module.
+  defp reject_until!(property, module) do
+    if operator = find_until(property.expr) do
+      raise ArgumentError,
+            "property #{inspect(property.name)} in #{inspect(module)} uses #{operator}/2, " <>
+              "which cannot be written in TLA+: the language has no until operator. " <>
+              "Use leads_to/2 or an invariant, or track the condition in a variable " <>
+              "and check that."
+    end
+  end
+
+  defp find_until(term) when is_tuple(term) and elem(term, 0) in [:until, :weak_until],
+    do: elem(term, 0)
+
+  defp find_until(term) when is_tuple(term), do: term |> Tuple.to_list() |> find_until()
+  defp find_until(term) when is_list(term), do: Enum.find_value(term, &find_until/1)
+  defp find_until(_term), do: nil
+
   # Temporal formula formatting
   defp format_temporal({:always, inner}), do: "[](#{format_temporal(inner)})"
   defp format_temporal({:eventually, inner}), do: "<>(#{format_temporal(inner)})"
 
   defp format_temporal({:leads_to, p, q}),
     do: "(#{format_temporal(p)}) ~> (#{format_temporal(q)})"
-
-  defp format_temporal({:until, p, q}),
-    do: "(#{format_temporal(p)}) \\U (#{format_temporal(q)})"
-
-  defp format_temporal({:weak_until, p, q}),
-    do: "(#{format_temporal(p)}) \\W (#{format_temporal(q)})"
 
   defp format_temporal({:expr, ast}), do: format_ast(ast)
   defp format_temporal(other), do: format_expr(other)

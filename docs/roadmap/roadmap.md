@@ -170,6 +170,7 @@ Sprint 16 — Proper parsers and AST-based code gen:
 
 | Sprint | Phase                      | Version | Summary                                                                                 |
 | ------ | -------------------------- | ------- | --------------------------------------------------------------------------------------- |
+| 72     | Model Checking Correctness | v0.5.5  | SANY tests read the output; undeclared atoms, missing `Init`/`Next` and `until` fixed   |
 | 71     | Model Checking Correctness | v0.5.4  | Transition targets checked in processes and `pick`; verifier crash fixed                |
 | —      | Release                    | v0.5.0  | Squash release: round-trip track (sprints 54–59) + handoff polish (sprints 53, 60–67)   |
 | 53     | Quality                    | v0.5.0  | Fix docs build warnings — 12 struct moduledocs + 4 DSL internals + prose rewrites       |
@@ -245,10 +246,11 @@ Sprint 16 — Proper parsers and AST-based code gen:
 
 ## Proposed Sprints
 
-| Sprint | Phase   | Plan                                                                       |
-| ------ | ------- | -------------------------------------------------------------------------- |
-| 72     | Tooling | Credo plugin (ADR-0015) — needs a DSL surface for explicit constants first |
-| 44     | Tooling | State/transition coverage — verify ExUnit tests exercise all spec states   |
+| Sprint | Phase                      | Plan                                                                     |
+| ------ | -------------------------- | ------------------------------------------------------------------------ |
+| 73     | Model Checking Correctness | `atoms` declaration (ADR-0016)                                           |
+| 74     | Tooling                    | Credo plugin (ADR-0015), recommending `atoms`                            |
+| 44     | Tooling                    | State/transition coverage — verify ExUnit tests exercise all spec states |
 
 ### Sprint 44: State/Transition Coverage
 

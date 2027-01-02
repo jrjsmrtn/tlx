@@ -70,8 +70,6 @@ Closing the `partial` / `✗` gap is the focus of [sprints 54–59](../roadmap/r
 | `Prop == <>P`                  | `property :prop, eventually(e(p))`         | `✓`      | Sprint 58                                         |
 | `Prop == []<>P`                | `property :prop, always(eventually(e(p)))` | `✓`      | Sprint 58 — nesting supported                     |
 | `Prop == P ~> Q`               | `property :prop, leads_to(e(p), e(q))`     | `✓`      | Sprint 58                                         |
-| `Prop == P \U Q`               | `property :prop, until(e(p), e(q))`        | `✓`      | Sprint 58                                         |
-| `Prop == P \W Q`               | `property :prop, weak_until(e(p), e(q))`   | `✓`      | Sprint 58                                         |
 
 ## Expressions
 

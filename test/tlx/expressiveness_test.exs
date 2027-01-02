@@ -37,7 +37,9 @@ defmodule TLX.ExpressivenessTest do
   defmodule SetSpec do
     use TLX.Spec
 
-    variable(:items, [])
+    variable :items do
+      default([])
+    end
 
     constant(:all_items)
 
@@ -167,7 +169,9 @@ defmodule TLX.ExpressivenessTest do
   defmodule FilterSpec do
     use TLX.Spec
 
-    variable(:items, [])
+    variable :items do
+      default([])
+    end
 
     constant(:all_items)
 
@@ -298,7 +302,11 @@ defmodule TLX.ExpressivenessTest do
   defmodule SeqSpec do
     use TLX.Spec
 
-    variable(:queue, [])
+    extends([:Sequences])
+
+    variable :queue do
+      default([])
+    end
 
     action :enqueue do
       next(:queue, e(append(queue, :item)))
@@ -358,7 +366,9 @@ defmodule TLX.ExpressivenessTest do
 
     extends([:Sequences])
 
-    variable(:q, [])
+    variable :q do
+      default([])
+    end
 
     action :push do
       next(:q, e(append(q, :item)))
