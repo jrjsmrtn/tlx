@@ -4,7 +4,7 @@
 defmodule TLX.MixProject do
   use Mix.Project
 
-  @version "0.5.15"
+  @version "0.5.16"
 
   def project do
     [
@@ -77,7 +77,9 @@ defmodule TLX.MixProject do
         "Changelog" => "https://github.com/jrjsmrtn/tlx/blob/main/CHANGELOG.md"
       },
       files:
-        ~w(lib examples .formatter.exs mix.exs README.md LICENSE CHANGELOG.md usage-rules.md usage-rules/)
+        ~w(lib examples .formatter.exs mix.exs README.md LICENSE CHANGELOG.md usage-rules.md usage-rules/),
+      # Hex packages what is on disk, also files that git ignores.
+      exclude_patterns: [~r/\.png$/, ~r/\.DS_Store$/]
     ]
   end
 
